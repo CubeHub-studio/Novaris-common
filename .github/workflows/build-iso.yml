@@ -58,7 +58,9 @@ jobs:
             xorriso \
             mtools \
             dosfstools \
-            squashfs-tools
+            squashfs-tools \
+            busybox-static \
+            wget
 
       - name: Check for Novaris build script
         run: |
