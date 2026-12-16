@@ -9,7 +9,8 @@ mount -t tmpfs tmpfs /run 2>/dev/null || true
 
 mkdir -p /run/novaris
 CMDLINE="$(cat /proc/cmdline 2>/dev/null)"
-MODE=terminal
+MODE="$(cat /etc/novaris/default-mode 2>/dev/null || echo terminal)"
+case "$MODE" in gui|terminal) ;; *) MODE=terminal ;; esac
 SAFE=0
 FORCE_TERMINAL=0
 case " $CMDLINE " in *" novaris.mode=gui "*) MODE=gui ;; esac
