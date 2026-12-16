@@ -20,6 +20,7 @@ if [ "$FORCE_TERMINAL" = "1" ]; then MODE=terminal; fi
 if [ "$SAFE" = "1" ]; then MODE=terminal; fi
 printf '%s\n' "$MODE" > /run/novaris/active-mode
 printf '%s\n' "$SAFE" > /run/novaris/safe-mode
+printf '%s\n' "$FORCE_TERMINAL" > /run/novaris/force-terminal
 
 clear
 echo "Novaris 1.0.0-alpha"
