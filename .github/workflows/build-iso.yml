@@ -1,0 +1,98 @@
+name: Build Novaris ISO
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: novaris-iso-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-iso:
+    name: Compile and package Novaris
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+
+    env:
+      NOVARIS_OUT_DIR: out
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+
+      - name: Install build and ISO tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential \
+            binutils \
+            bison \
+            flex \
+            gawk \
+            gcc \
+            g++ \
+            make \
+            patch \
+            perl \
+            python3 \
+            bc \
+            cpio \
+            rsync \
+            xz-utils \
+            zstd \
+            libncurses-dev \
+            libssl-dev \
+            libelf-dev \
+            dwarves \
+            grub-pc-bin \
+            grub-efi-amd64-bin \
+            xorriso \
+            mtools \
+            dosfstools \
+            squashfs-tools
+
+      - name: Check for Novaris build script
+        run: |
+          if [ ! -f scripts/build-iso.sh ]; then
+            echo "::error::Missing scripts/build-iso.sh. Add the Novaris build script before running this workflow."
+            exit 1
+          fi
+          chmod +x scripts/build-iso.sh
+
+      - name: Compile Novaris and create ISO
+        run: ./scripts/build-iso.sh
+
+      - name: Verify ISO output
+        shell: bash
+        run: |
+          shopt -s nullglob
+          images=("$NOVARIS_OUT_DIR"/*.iso)
+
+          if [ ${#images[@]} -eq 0 ]; then
+            echo "::error::The build script did not produce an ISO in $NOVARIS_OUT_DIR/"
+            exit 1
+          fi
+
+          for image in "${images[@]}"; do
+            echo "Built: $image"
+            file "$image"
+            sha256sum "$image"
+          done
+
+      - name: Upload Novaris ISO
+        uses: actions/upload-artifact@v4
+        with:
+          name: novaris-iso-${{ github.sha }}
+          path: out/*.iso
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
