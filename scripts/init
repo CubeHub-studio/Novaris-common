@@ -1,14 +1,49 @@
 #!/bin/sh
-# Novaris 1.0.0-alpha init. This is PID 1 inside the prototype initramfs.
+# Novaris 1.0.0-alpha PID 1: live initramfs and installed root support.
 export PATH=/bin:/sbin:/usr/bin:/usr/sbin
 mount -t devtmpfs devtmpfs /dev 2>/dev/null || true
 mount -t proc proc /proc 2>/dev/null || true
 mount -t sysfs sysfs /sys 2>/dev/null || true
 mount -t devpts devpts /dev/pts 2>/dev/null || true
 mount -t tmpfs tmpfs /run 2>/dev/null || true
-
-mkdir -p /run/novaris
 CMDLINE="$(cat /proc/cmdline 2>/dev/null)"
+ROOT_SPEC=""
+INSTALLED=0
+for arg in $CMDLINE; do
+  case "$arg" in root=*) ROOT_SPEC="${arg#root=}" ;; novaris.installed=1) INSTALLED=1 ;; esac
+done
+if [ "$INSTALLED" != 1 ] && [ -n "$ROOT_SPEC" ]; then
+  ROOT_DEVICE="$ROOT_SPEC"
+  case "$ROOT_SPEC" in
+    UUID=*)
+      ROOT_UUID="${ROOT_SPEC#UUID=}"
+      ROOT_DEVICE=""
+      attempt=0
+      while [ "$attempt" -lt 15 ] && [ -z "$ROOT_DEVICE" ]; do
+        ROOT_DEVICE="$(blkid -U "$ROOT_UUID" 2>/dev/null || true)"
+        [ -n "$ROOT_DEVICE" ] || sleep 1
+        attempt=$((attempt + 1))
+      done
+      ;;
+  esac
+  if [ -b "$ROOT_DEVICE" ]; then
+    mkdir -p /newroot
+    if mount -t ext4 -o rw "$ROOT_DEVICE" /newroot; then
+      if [ -x /newroot/init ] && [ -f /newroot/etc/novaris/version ]; then
+        mkdir -p /newroot/dev /newroot/proc /newroot/sys /newroot/run
+        mount -o move /dev /newroot/dev
+        mount -o move /proc /newroot/proc
+        mount -o move /sys /newroot/sys
+        mount -o move /run /newroot/run
+        exec switch_root /newroot /init
+      fi
+      umount /newroot
+    fi
+  fi
+  echo "Novaris: unable to mount installed root filesystem: $ROOT_SPEC"
+  echo "Falling back to the initramfs shell."
+fi
+mkdir -p /run/novaris
 MODE="$(cat /etc/novaris/default-mode 2>/dev/null || echo terminal)"
 case "$MODE" in gui|terminal) ;; *) MODE=terminal ;; esac
 SAFE=0
@@ -16,36 +51,25 @@ FORCE_TERMINAL=0
 case " $CMDLINE " in *" novaris.mode=gui "*) MODE=gui ;; esac
 case " $CMDLINE " in *" novaris.safe=1 "*) SAFE=1 ;; esac
 case " $CMDLINE " in *" novaris.force_terminal=1 "*) FORCE_TERMINAL=1 ;; esac
-
-if [ "$FORCE_TERMINAL" = "1" ]; then MODE=terminal; fi
-if [ "$SAFE" = "1" ]; then MODE=terminal; fi
+[ "$FORCE_TERMINAL" = 1 ] && MODE=terminal
+[ "$SAFE" = 1 ] && MODE=terminal
 printf '%s\n' "$MODE" > /run/novaris/active-mode
 printf '%s\n' "$SAFE" > /run/novaris/safe-mode
 printf '%s\n' "$FORCE_TERMINAL" > /run/novaris/force-terminal
-
 clear
 echo "Novaris 1.0.0-alpha"
-echo "-------------------"
 echo "Boot mode: $MODE"
-[ "$SAFE" = "1" ] && echo "Safe mode: enabled (package startup is disabled)"
-echo
-
-if [ "$MODE" = "gui" ]; then
-  echo "GUI mode was requested, but no graphical session package is included in this alpha."
-  echo "Continuing in terminal mode until the Novaris graphical stack is implemented."
-  echo
+[ "$SAFE" = 1 ] && echo "Safe mode: enabled (package startup disabled)"
+if [ "$MODE" = gui ]; then
+  echo "GUI mode requested, but no graphical session package is included in this alpha."
+  echo "Continuing in terminal mode."
 fi
-
-if [ "$SAFE" != "1" ]; then
-  # Only explicitly approved package hooks are considered. Each hook is a
-  # regular executable file; safe mode never reaches this block.
+if [ "$SAFE" != 1 ]; then
   for hook in /etc/novaris/autostart.d/*; do
     [ -f "$hook" ] && [ -x "$hook" ] || continue
     "$hook" start || echo "Novaris: startup hook failed: $hook"
   done
 fi
-
 echo "Novaris terminal is ready."
 echo "Try: novaris-mode status"
-echo
 exec /bin/sh
