@@ -32,7 +32,10 @@ log "Assembling Novaris base filesystem"
 rm -rf "$ROOTFS" "$ISO_ROOT"
 mkdir -p "$ROOTFS"/{bin,sbin,etc/novaris,proc,sys,dev,run,tmp,root,usr/bin,usr/sbin,var/log,boot}
 cp "$BUSYBOX" "$ROOTFS/bin/busybox"
-sudo chroot "$ROOTFS" /bin/busybox --install -s
+sudo chroot "$ROOTFS" /bin/busybox --install -s /bin
+for applet in sh mount switch_root blkid; do
+  [[ -x "$ROOTFS/bin/$applet" ]] || fail "The BusyBox build is missing the required '$applet' applet."
+done
 cp "$ROOT_DIR/scripts/init" "$ROOTFS/init"
 chmod 0755 "$ROOTFS/init"
 cp "$ROOT_DIR/scripts/novaris-mode" "$ROOTFS/usr/bin/novaris-mode"
