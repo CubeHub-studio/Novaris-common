@@ -12,15 +12,17 @@ case "${1:-status}" in
     ;;
   terminal)
     printf '%s\n' terminal > "$STATE/active-mode"
-    echo "Novaris: terminal mode selected for this session."
+    printf '%s\n' terminal > /etc/novaris/default-mode
+    echo "Novaris: terminal mode selected as the current and default mode."
     ;;
   gui)
     if [ "$SAFE" = "1" ] || [ "$FORCE" = "1" ]; then
       echo "Novaris: GUI requests are blocked by the active boot policy." >&2
       exit 2
     fi
-    echo "Novaris: GUI mode API received the request."
-    echo "This alpha does not yet ship a graphical session; remaining in terminal mode."
+    printf '%s\n' gui > /etc/novaris/default-mode
+    echo "Novaris: GUI mode requested as the default for normal boots."
+    echo "This alpha has no graphical session package yet; this live session remains in terminal mode."
     ;;
   *)
     echo "Usage: novaris-mode {status|terminal|gui}" >&2
