@@ -3,6 +3,7 @@ set -eu
 STATE=/run/novaris
 [ -d "$STATE" ] || { echo "Novaris: runtime state is unavailable." >&2; exit 1; }
 SAFE="$(cat "$STATE/safe-mode" 2>/dev/null || echo 0)"
+FORCE="$(cat "$STATE/force-terminal" 2>/dev/null || echo 0)"
 CURRENT="$(cat "$STATE/active-mode" 2>/dev/null || echo terminal)"
 case "${1:-status}" in
   status)
@@ -10,12 +11,12 @@ case "${1:-status}" in
     [ "$SAFE" = "1" ] && echo "Safe mode: enabled"
     ;;
   terminal)
-    echo "Novaris: terminal mode is active for this boot."
-    echo "To make this permanent, set /etc/novaris/default-mode to 'terminal'."
+    printf '%s\n' terminal > "$STATE/active-mode"
+    echo "Novaris: terminal mode selected for this session."
     ;;
   gui)
-    if [ "$SAFE" = "1" ]; then
-      echo "Novaris: GUI requests are blocked in safe mode." >&2
+    if [ "$SAFE" = "1" ] || [ "$FORCE" = "1" ]; then
+      echo "Novaris: GUI requests are blocked by the active boot policy." >&2
       exit 2
     fi
     echo "Novaris: GUI mode API received the request."
