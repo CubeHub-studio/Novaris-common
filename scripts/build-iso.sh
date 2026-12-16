@@ -65,7 +65,6 @@ printf '%s\n' "terminal" > "$ROOTFS/etc/novaris/default-mode"
 mkdir -p "$ROOTFS/etc/novaris/autostart.d" "$ROOTFS/etc/novaris/essential.d"
 printf '%s\n' '# Package startup scripts are installed here only after user approval.' > "$ROOTFS/etc/novaris/autostart.d/README"
 printf '%s\n' '# Safe-mode essential service allowlist.' > "$ROOTFS/etc/novaris/essential.d/README"
-ln -s busybox "$ROOTFS/bin/sh"
 
 cd "$ROOTFS"
 find . -print0 | cpio --null -o --format=newc 2>/dev/null | gzip -9 > "$WORK_DIR/novaris-initramfs.cpio.gz"
