@@ -23,7 +23,7 @@ if [[ ! -d "linux-$KERNEL_VERSION" ]]; then
 fi
 cd "linux-$KERNEL_VERSION"
 make -s defconfig
-scripts/config --enable BLK_DEV_INITRD --enable RD_GZIP --enable DEVTMPFS --enable DEVTMPFS_MOUNT --enable TMPFS --enable PROC_FS --enable SYSFS --enable PRINTK --enable TTY --enable VT --enable VT_CONSOLE --enable SERIAL_8250 --enable SERIAL_8250_CONSOLE --enable UNIX --enable INET --enable PACKET --enable BINFMT_ELF --enable ELFCORE --enable EXT4_FS --enable EFI_PARTITION --enable MSDOS_PARTITION --enable FAT_FS --enable VFAT_FS --enable SCSI --enable BLK_DEV_SD --enable ATA --enable ATA_PIIX --enable SATA_AHCI --enable VIRTIO --enable VIRTIO_PCI --enable VIRTIO_BLK
+scripts/config --enable BLK_DEV_INITRD --enable RD_GZIP --enable DEVTMPFS --enable DEVTMPFS_MOUNT --enable TMPFS --enable PROC_FS --enable SYSFS --enable PRINTK --enable TTY --enable VT --enable VT_CONSOLE --enable SERIAL_8250 --enable SERIAL_8250_CONSOLE --enable UNIX --enable INET --enable PACKET --enable BINFMT_ELF --enable ELFCORE --enable EXT4_FS --enable EFI_PARTITION --enable MSDOS_PARTITION --enable FAT_FS --enable VFAT_FS --enable SCSI --enable BLK_DEV_SD --enable ATA --enable ATA_PIIX --enable SATA_AHCI --enable VIRTIO --enable VIRTIO_PCI --enable VIRTIO_BLK --enable BLK_DEV_SR --enable ISO9660_FS
 make -s olddefconfig
 make -j"$JOBS" bzImage
 KERNEL_IMAGE="$WORK_DIR/linux-$KERNEL_VERSION/arch/x86/boot/bzImage"
