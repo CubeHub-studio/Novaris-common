@@ -8,11 +8,12 @@ mount -t devpts devpts /dev/pts 2>/dev/null || true
 mount -t tmpfs tmpfs /run 2>/dev/null || true
 CMDLINE="$(cat /proc/cmdline 2>/dev/null)"
 ROOT_SPEC=""
-INSTALLED=0
+ROOT_READY=0
+[ "${1:-}" = "novaris.root-ready=1" ] && ROOT_READY=1
 for arg in $CMDLINE; do
-  case "$arg" in root=*) ROOT_SPEC="${arg#root=}" ;; novaris.installed=1) INSTALLED=1 ;; esac
+  case "$arg" in root=*) ROOT_SPEC="${arg#root=}" ;; esac
 done
-if [ "$INSTALLED" != 1 ] && [ -n "$ROOT_SPEC" ]; then
+if [ "$ROOT_READY" != 1 ] && [ -n "$ROOT_SPEC" ]; then
   ROOT_DEVICE="$ROOT_SPEC"
   case "$ROOT_SPEC" in
     UUID=*)
@@ -35,7 +36,7 @@ if [ "$INSTALLED" != 1 ] && [ -n "$ROOT_SPEC" ]; then
         mount -o move /proc /newroot/proc
         mount -o move /sys /newroot/sys
         mount -o move /run /newroot/run
-        exec switch_root /newroot /init
+        exec switch_root /newroot /init novaris.root-ready=1
       fi
       umount /newroot
     fi
