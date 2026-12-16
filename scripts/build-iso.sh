@@ -32,7 +32,7 @@ log "Assembling Novaris base filesystem"
 rm -rf "$ROOTFS" "$ISO_ROOT"
 mkdir -p "$ROOTFS"/{bin,sbin,etc/novaris,proc,sys,dev,run,tmp,root,usr/bin,usr/sbin,var/log,boot}
 cp "$BUSYBOX" "$ROOTFS/bin/busybox"
-chroot "$ROOTFS" /bin/busybox --install -s
+sudo chroot "$ROOTFS" /bin/busybox --install -s
 cp "$ROOT_DIR/scripts/init" "$ROOTFS/init"
 chmod 0755 "$ROOTFS/init"
 cp "$ROOT_DIR/scripts/novaris-mode" "$ROOTFS/usr/bin/novaris-mode"
