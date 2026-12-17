@@ -3,6 +3,8 @@ set -Eeuo pipefail
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 WORK_DIR="${NOVARIS_WORK_DIR:-$ROOT_DIR/.build}"
 OUT_DIR="${NOVARIS_OUT_DIR:-$ROOT_DIR/out}"
+[[ "$WORK_DIR" = /* ]] || WORK_DIR="$ROOT_DIR/$WORK_DIR"
+[[ "$OUT_DIR" = /* ]] || OUT_DIR="$ROOT_DIR/$OUT_DIR"
 KERNEL_VERSION="${NOVARIS_KERNEL_VERSION:-6.12.50}"
 JOBS="${NOVARIS_JOBS:-$(nproc)}"
 ROOTFS="$WORK_DIR/rootfs"
