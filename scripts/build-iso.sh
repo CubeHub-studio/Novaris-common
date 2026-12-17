@@ -39,7 +39,7 @@ sudo install -m 0755 "$ROOT_DIR/scripts/novaris-mode" "$ROOTFS/usr/bin/novaris-m
 sudo install -m 0755 "$ROOT_DIR/scripts/novaris-register-autostart" "$ROOTFS/usr/bin/novaris-register-autostart"
 printf '%s\n' "1.0.0-alpha" | sudo tee "$ROOTFS/etc/novaris/version" >/dev/null
 printf '%s\n' terminal | sudo tee "$ROOTFS/etc/novaris/default-mode" >/dev/null
-printf '%s\n' '#!/bin/sh' 'if [ "$(id -u)" -eq 0 ] || id -nG "$USER" 2>/dev/null | grep -qw sudo; then NOVARIS_ACCOUNT_TYPE=Admin; else NOVARIS_ACCOUNT_TYPE=User; fi' 'export NOVARIS_ACCOUNT_TYPE' 'PS1="\\u@\\${NOVARIS_ACCOUNT_TYPE}-\\$ "' | sudo tee "$ROOTFS/etc/profile.d/novaris-prompt.sh" >/dev/null
+printf '%s\n' '#!/bin/sh' 'if [ "$(id -u)" -eq 0 ] || id -nG "$USER" 2>/dev/null | grep -qw sudo; then NOVARIS_ACCOUNT_TYPE=Admin; else NOVARIS_ACCOUNT_TYPE=User; fi' 'export NOVARIS_ACCOUNT_TYPE' "PS1='\\u@\${NOVARIS_ACCOUNT_TYPE}-$ '" | sudo tee "$ROOTFS/etc/profile.d/novaris-prompt.sh" >/dev/null
 printf '%s\n' '# Package startup scripts require user approval.' | sudo tee "$ROOTFS/etc/novaris/autostart.d/README" >/dev/null
 printf '%s\n' '# Safe-mode essential service allowlist.' | sudo tee "$ROOTFS/etc/novaris/essential.d/README" >/dev/null
 printf '%s\n' 'Novaris 1.0.0-alpha' | sudo tee "$ROOTFS/etc/issue" >/dev/null
