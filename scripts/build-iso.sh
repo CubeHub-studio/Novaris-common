@@ -89,7 +89,7 @@ sudo install -m 0644 "$ROOTFS/etc/os-release" "$UPDATE_ROOT/rootfs/etc/os-releas
 sudo install -m 0644 "$KERNEL_IMAGE" "$UPDATE_ROOT/boot/novaris/vmlinuz"
 sudo install -m 0644 "$WORK_DIR/novaris-initramfs.cpio.gz" "$UPDATE_ROOT/boot/novaris/initramfs.cpio.gz"
 sudo tar -C "$UPDATE_ROOT" -czf "$WORK_DIR/novaris-update.tar.gz" rootfs boot
-sudo sha256sum "$WORK_DIR/novaris-update.tar.gz" | sudo tee "$WORK_DIR/novaris-update.tar.gz.sha256" >/dev/null
+(cd "$WORK_DIR" && sudo sha256sum novaris-update.tar.gz | sudo tee novaris-update.tar.gz.sha256 >/dev/null)
 cp "$KERNEL_IMAGE" "$ISO_ROOT/boot/vmlinuz"
 cp "$WORK_DIR/novaris-initramfs.cpio.gz" "$ISO_ROOT/boot/initramfs.cpio.gz"
 cp "$ROOT_DIR/config/grub.cfg" "$ISO_ROOT/boot/grub/grub.cfg"
