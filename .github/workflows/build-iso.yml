@@ -68,7 +68,9 @@ jobs:
             echo "::error::Missing scripts/build-iso.sh. Add the Novaris build script before running this workflow."
             exit 1
           fi
-          chmod +x scripts/build-iso.sh
+          chmod +x scripts/build-iso.sh scripts/novarissys
+          bash -n scripts/build-iso.sh scripts/novaris-firstboot scripts/novarissys
+          sh -n scripts/init scripts/novaris-mode scripts/novaris-register-autostart
 
       - name: Compile Novaris and create ISO
         run: ./scripts/build-iso.sh
@@ -98,3 +100,14 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
+
+      - name: Upload Novaris update release assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: novaris-update-package-${{ github.sha }}
+          path: |
+            .build/novaris-update.tar.gz
+            .build/novaris-update.tar.gz.sha256
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
