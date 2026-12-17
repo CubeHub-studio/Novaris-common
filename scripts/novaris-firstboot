@@ -1,0 +1,75 @@
+#!/bin/bash
+set -Eeuo pipefail
+MARKER=/var/lib/novaris/firstboot-complete
+mkdir -p /var/lib/novaris /etc/novaris
+[[ -e "$MARKER" ]] && exit 0
+exec </dev/console >/dev/console 2>&1
+
+regions=("United States (US/USA)" "Canada" "United Kingdom (UK)")
+locales=("en_US.UTF-8" "en_CA.UTF-8" "en_GB.UTF-8")
+selected=1
+draw_menu() {
+  clear
+  echo "Novaris 1.0.0-alpha — First-time setup"
+  echo
+  echo "Language:"
+  for i in 0 1 2; do
+    if (( i == selected )); then printf '>>%s<<\n' "${regions[$i]}"; else printf '  %s\n' "${regions[$i]}"; fi
+  done
+  echo
+  echo "Use up/down arrows to move selection, and enter to select."
+}
+while true; do
+  draw_menu
+  IFS= read -rsn1 key
+  if [[ "$key" == $'\x1b' ]]; then
+    IFS= read -rsn2 -t 1 key || true
+    case "$key" in '[A') (( selected = (selected + 2) % 3 )) ;; '[B') (( selected = (selected + 1) % 3 )) ;; esac
+  elif [[ -z "$key" ]]; then
+    break
+  fi
+done
+REGION_LOCALE="${locales[$selected]}"
+REGION_NAME="${regions[$selected]}"
+clear
+echo "Account creation:"
+echo
+while true; do
+  printf "Create the username for your Admin/SuperUser account (abc/123 is allowed, no @[]{}()#<>+= symbols): "
+  IFS= read -r USERNAME
+  if [[ "$USERNAME" =~ ^[A-Za-z0-9._-]+$ ]] && [[ "$USERNAME" != root && "$USERNAME" != nobody && "$USERNAME" != "" ]] && (( ${#USERNAME} <= 32 )); then
+    if ! id "$USERNAME" >/dev/null 2>&1; then break; fi
+    echo "That username already exists. Choose another."
+  else
+    echo "Invalid username. Use letters, numbers, dots, underscores, or hyphens."
+  fi
+done
+while true; do
+  printf "Create password (typing will be hidden for protection): "
+  IFS= read -rs PASSWORD
+  echo
+  printf "Confirm password (typing will be hidden for protection): "
+  IFS= read -rs CONFIRM
+  echo
+  if [[ -z "$PASSWORD" ]]; then echo "Password cannot be empty."; continue; fi
+  if [[ "$PASSWORD" != "$CONFIRM" ]]; then echo "Passwords do not match."; continue; fi
+  break
+done
+useradd --create-home --shell /bin/bash --groups sudo "$USERNAME"
+printf '%s:%s\nroot:%s\n' "$USERNAME" "$PASSWORD" "$PASSWORD" | chpasswd
+unset PASSWORD CONFIRM
+if ! grep -qE "^[[:space:]#]*${REGION_LOCALE//./\\.}[[:space:]]+UTF-8" /etc/locale.gen; then
+  printf '%s UTF-8\n' "$REGION_LOCALE" >> /etc/locale.gen
+fi
+locale-gen "$REGION_LOCALE" >/dev/null
+printf 'LANG=%s\n' "$REGION_LOCALE" > /etc/default/locale
+printf '%s\n' "$REGION_NAME" > /etc/novaris/region
+printf '%s\n' "$REGION_LOCALE" > /etc/novaris/locale
+touch "$MARKER"
+chmod 0600 "$MARKER"
+clear
+echo "Novaris first-time setup is complete."
+echo "Administrator account: $USERNAME"
+echo "Region: $REGION_NAME"
+echo
+echo "You can now sign in."
