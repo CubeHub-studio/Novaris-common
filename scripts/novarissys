@@ -20,11 +20,21 @@ if (( EUID != 0 )); then
   echo "Novaris: administrative access is required. Run: sudo novarissys update" >&2
   exit 1
 fi
-for tool in wget python3 sha256sum tar du df awk sort cp sync stat busybox; do
+for tool in wget python3 sha256sum tar du df awk sort cp sync stat busybox ip dhclient grep sed; do
   command -v "$tool" >/dev/null 2>&1 || { echo "Novaris: required update tool is missing: $tool" >&2; exit 1; }
 done
 [[ -r "$CURRENT_VERSION_FILE" ]] || { echo "Novaris: installed version information is missing." >&2; exit 1; }
 CURRENT_VERSION="$(tr -d '[:space:]' < "$CURRENT_VERSION_FILE")"
+
+# Bring up DHCP if no default route is configured yet.
+if ! ip route show default 2>/dev/null | grep -q .; then
+  for iface_path in /sys/class/net/*; do
+    iface="${iface_path##*/}"
+    [[ "$iface" == lo ]] && continue
+    ip link set "$iface" up 2>/dev/null || continue
+    if dhclient -1 -timeout 15 "$iface"; then break; fi
+  done
+fi
 
 TMP_DIR="$(mktemp -d /var/tmp/novaris-update.XXXXXX)"
 API_JSON="$TMP_DIR/release.json"
@@ -87,7 +97,7 @@ wget -q --timeout=30 --tries=2 -O "$TMP_DIR/novaris-update.tar.gz.sha256" "$CHEC
 # Restrict update archives to OS-owned directories and the two boot payload files.
 python3 - "$TMP_DIR/novaris-update.tar.gz" <<'PY'
 import sys, tarfile, posixpath
-allowed_roots=("rootfs/usr", "rootfs/bin", "rootfs/sbin", "rootfs/lib", "rootfs/lib64", "rootfs/opt",
+allowed_roots=("rootfs/usr", "rootfs/bin", "rootfs/sbin", "rootfs/lib", "rootfs/lib64", "rootfs/opt", "rootfs/etc/os-release",
                "boot/novaris/vmlinuz", "boot/novaris/initramfs.cpio.gz")
 try:
     with tarfile.open(sys.argv[1], "r:gz") as archive:
@@ -146,6 +156,9 @@ mkdir -p /boot/novaris
 cp -a "$TMP_DIR/stage/rootfs/." /
 cp -a "$TMP_DIR/stage/boot/novaris/." /boot/novaris/
 printf '%s\n' "$NEW_VERSION" > "$CURRENT_VERSION_FILE"
+if [[ -f /etc/os-release ]]; then
+  sed -i "s/^PRETTY_NAME=.*/PRETTY_NAME=\"Novaris $NEW_VERSION\"/; s/^VERSION_ID=.*/VERSION_ID=\"$NEW_VERSION\"/" /etc/os-release
+fi
 sync
 echo "Novaris $NEW_VERSION has been installed. Restarting..."
 sleep 2
