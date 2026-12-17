@@ -1,6 +1,6 @@
 #!/bin/sh
-# Novaris 1.0.0-alpha PID 1: live initramfs and installed root support.
-export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+# Novaris PID 1: boot the persistent ext4 root when installed, otherwise use the live image.
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 mount -t devtmpfs devtmpfs /dev 2>/dev/null || true
 mount -t proc proc /proc 2>/dev/null || true
 mount -t sysfs sysfs /sys 2>/dev/null || true
@@ -20,7 +20,7 @@ if [ "$ROOT_READY" != 1 ] && [ -n "$ROOT_SPEC" ]; then
       ROOT_UUID="${ROOT_SPEC#UUID=}"
       ROOT_DEVICE=""
       attempt=0
-      while [ "$attempt" -lt 15 ] && [ -z "$ROOT_DEVICE" ]; do
+      while [ "$attempt" -lt 20 ] && [ -z "$ROOT_DEVICE" ]; do
         ROOT_DEVICE="$(blkid -U "$ROOT_UUID" 2>/dev/null || true)"
         [ -n "$ROOT_DEVICE" ] || sleep 1
         attempt=$((attempt + 1))
@@ -42,7 +42,7 @@ if [ "$ROOT_READY" != 1 ] && [ -n "$ROOT_SPEC" ]; then
     fi
   fi
   echo "Novaris: unable to mount installed root filesystem: $ROOT_SPEC"
-  echo "Falling back to the initramfs shell."
+  echo "Falling back to the live image."
 fi
 mkdir -p /run/novaris
 MODE="$(cat /etc/novaris/default-mode 2>/dev/null || echo terminal)"
@@ -65,12 +65,18 @@ if [ "$MODE" = gui ]; then
   echo "GUI mode requested, but no graphical session package is included in this alpha."
   echo "Continuing in terminal mode."
 fi
-if [ "$SAFE" != 1 ]; then
-  for hook in /etc/novaris/autostart.d/*; do
-    [ -f "$hook" ] && [ -x "$hook" ] || continue
-    "$hook" start || echo "Novaris: startup hook failed: $hook"
-  done
+if [ "$ROOT_READY" = 1 ]; then
+  if [ ! -e /var/lib/novaris/firstboot-complete ]; then
+    /usr/sbin/novaris-firstboot || { echo "Novaris first-boot setup failed; entering maintenance shell."; exec /bin/bash; }
+  fi
+  if [ "$SAFE" != 1 ]; then
+    for hook in /etc/novaris/autostart.d/*; do
+      [ -f "$hook" ] && [ -x "$hook" ] || continue
+      "$hook" start || echo "Novaris: startup hook failed: $hook"
+    done
+  fi
+  echo "Novaris terminal is ready."
+  exec /sbin/agetty --noclear console 38400 linux
 fi
-echo "Novaris terminal is ready."
-echo "Try: novaris-mode status"
-exec /bin/sh
+echo "Novaris live environment is ready."
+exec /bin/bash
