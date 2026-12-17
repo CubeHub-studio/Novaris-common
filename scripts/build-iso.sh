@@ -6,6 +6,7 @@ OUT_DIR="${NOVARIS_OUT_DIR:-$ROOT_DIR/out}"
 KERNEL_VERSION="${NOVARIS_KERNEL_VERSION:-6.12.50}"
 JOBS="${NOVARIS_JOBS:-$(nproc)}"
 ROOTFS="$WORK_DIR/rootfs"
+BOOTSTRAP="$WORK_DIR/initramfs-root"
 ISO_ROOT="$WORK_DIR/iso"
 log() { printf '\n[Novaris build] %s\n' "$*"; }
 fail() { echo "[Novaris build] ERROR: $*" >&2; exit 1; }
@@ -15,7 +16,7 @@ mkdir -p "$WORK_DIR" "$OUT_DIR"
 bash -n "$ROOT_DIR/scripts/build-iso.sh" "$ROOT_DIR/scripts/novaris-firstboot"
 sh -n "$ROOT_DIR/scripts/init" "$ROOT_DIR/scripts/novaris-mode" "$ROOT_DIR/scripts/novaris-register-autostart"
 sudo apt-get update
-sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends build-essential bc bison flex libssl-dev libelf-dev libncurses-dev dwarves cpio xorriso grub-pc-bin grub-efi-amd64-bin mtools dosfstools debootstrap wget ca-certificates xz-utils
+sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends build-essential bc bison flex libssl-dev libelf-dev libncurses-dev dwarves cpio xorriso grub-pc-bin grub-efi-amd64-bin mtools dosfstools debootstrap busybox-static wget ca-certificates xz-utils
 log "Downloading Linux kernel $KERNEL_VERSION"
 cd "$WORK_DIR"
 if [[ ! -d "linux-$KERNEL_VERSION" ]]; then
@@ -59,7 +60,16 @@ sudo chmod 1777 "$ROOTFS/tmp"
 sudo chroot "$ROOTFS" /bin/bash -c 'echo "en_US.UTF-8 UTF-8" > /etc/locale.gen; echo "en_CA.UTF-8 UTF-8" >> /etc/locale.gen; echo "en_GB.UTF-8 UTF-8" >> /etc/locale.gen; locale-gen'
 sudo chroot "$ROOTFS" /bin/bash -c 'passwd -l root >/dev/null 2>&1 || true'
 sudo tar -C "$ROOTFS" --numeric-owner -czf "$WORK_DIR/novaris-rootfs.tar.gz" .
-sudo sh -c "cd '$ROOTFS' && find . -print0 | cpio --null -o --format=newc 2>/dev/null | gzip -9 > '$WORK_DIR/novaris-initramfs.cpio.gz'"
+BUSYBOX="$(command -v busybox)"
+sudo rm -rf "$BOOTSTRAP"
+sudo mkdir -p "$BOOTSTRAP"/{bin,dev,proc,sys,run,newroot}
+sudo cp "$BUSYBOX" "$BOOTSTRAP/bin/busybox"
+sudo chroot "$BOOTSTRAP" /bin/busybox --install -s /bin
+for applet in sh mount umount switch_root blkid cat sleep mkdir clear; do
+  [[ -x "$BOOTSTRAP/bin/$applet" ]] || fail "BusyBox initramfs is missing the required '$applet' applet."
+done
+sudo install -m 0755 "$ROOT_DIR/scripts/init" "$BOOTSTRAP/init"
+sudo sh -c "cd '$BOOTSTRAP' && find . -print0 | cpio --null -o --format=newc 2>/dev/null | gzip -9 > '$WORK_DIR/novaris-initramfs.cpio.gz'"
 cp "$KERNEL_IMAGE" "$ISO_ROOT/boot/vmlinuz"
 cp "$WORK_DIR/novaris-initramfs.cpio.gz" "$ISO_ROOT/boot/initramfs.cpio.gz"
 cp "$ROOT_DIR/config/grub.cfg" "$ISO_ROOT/boot/grub/grub.cfg"
