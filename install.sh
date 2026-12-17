@@ -45,10 +45,20 @@ cp "$SOURCE_DIR/lib/common.sh" "$INSTALL_DIR/lib/common.sh"
 chmod 0755 "$INSTALL_DIR/bin/"*
 chmod 0644 "$INSTALL_DIR/lib/"*
 mkdir -p "$PREFIX/var/lib/novaris"
-rm -rf "$ROOTFS_DIR.new"
+ROOTFS_BACKUP="$ROOTFS_DIR.previous"
+rm -rf "$ROOTFS_DIR.new" "$ROOTFS_BACKUP"
 mv "$TMP_DIR/rootfs" "$ROOTFS_DIR.new"
-rm -rf "$ROOTFS_DIR"
-mv "$ROOTFS_DIR.new" "$ROOTFS_DIR"
+if [ -d "$ROOTFS_DIR" ]; then
+    mv "$ROOTFS_DIR" "$ROOTFS_BACKUP"
+fi
+if ! mv "$ROOTFS_DIR.new" "$ROOTFS_DIR"; then
+    if [ -d "$ROOTFS_BACKUP" ]; then
+        mv "$ROOTFS_BACKUP" "$ROOTFS_DIR"
+    fi
+    echo "Could not activate the new Novaris root filesystem; previous rootfs restored." >&2
+    exit 1
+fi
+rm -rf "$ROOTFS_BACKUP"
 for command in novaris novaris-mode novaris-run-gui novaris-uninstall novaris-update; do
     cp "$INSTALL_DIR/bin/$command" "$PREFIX/bin/$command"
     chmod 0755 "$PREFIX/bin/$command"
