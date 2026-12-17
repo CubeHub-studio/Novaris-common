@@ -1,0 +1,41 @@
+#!/data/data/com.termux/files/usr/bin/sh
+set -eu
+
+BRANCH="termux-edition"
+STATE_DIR="$HOME/.novaris"
+REPO_DIR=""
+
+if [ -f "$STATE_DIR/repository" ]; then
+    REPO_DIR="$(cat "$STATE_DIR/repository")"
+fi
+
+if [ -z "$REPO_DIR" ] || [ ! -d "$REPO_DIR/.git" ]; then
+    SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+    if [ -d "$SCRIPT_DIR/.git" ]; then
+        REPO_DIR="$SCRIPT_DIR"
+    fi
+fi
+
+if [ -z "$REPO_DIR" ] || [ ! -d "$REPO_DIR/.git" ]; then
+    echo "Novaris updater: repository checkout not found." >&2
+    echo "Clone the termux-edition branch, then run sh install.sh." >&2
+    exit 1
+fi
+
+command -v git >/dev/null 2>&1 || {
+    echo "Novaris updater: Git is required. Install it with: pkg install git" >&2
+    exit 1
+}
+
+CURRENT_BRANCH="$(git -C "$REPO_DIR" branch --show-current)"
+if [ "$CURRENT_BRANCH" != "$BRANCH" ]; then
+    echo "Novaris updater: expected branch '$BRANCH', found '$CURRENT_BRANCH'." >&2
+    echo "Switch with: git -C \"$REPO_DIR\" switch $BRANCH" >&2
+    exit 1
+fi
+
+echo "Checking for Novaris updates..."
+git -C "$REPO_DIR" pull --ff-only origin "$BRANCH"
+echo "Installing updated Novaris files..."
+sh "$REPO_DIR/install.sh"
+echo "Novaris is up to date."

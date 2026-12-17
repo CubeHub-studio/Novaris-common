@@ -1,6 +1,44 @@
 #!/data/data/com.termux/files/usr/bin/sh
 set -eu
+
 PREFIX="${PREFIX:-/data/data/com.termux/files/usr}"
-rm -f "$PREFIX/bin/novaris" "$PREFIX/bin/novaris-mode" "$PREFIX/bin/novaris-run-gui" "$PREFIX/bin/novaris-uninstall"
-rm -rf "$PREFIX/opt/novaris-termux" "$HOME/.novaris"
-echo "Novaris Termux edition has been removed."
+STATE_DIR="$HOME/.novaris"
+
+echo "This will remove:"
+echo "  - Novaris Termux launchers and installed files"
+echo "  - The dedicated Novaris Debian userspace (if present)"
+echo "  - Novaris settings and cached payload files"
+echo "Your Termux app and unrelated files will not be removed."
+printf "Continue? [y/N] "
+IFS= read -r answer
+case "$answer" in
+    y|Y|yes|YES) ;;
+    *) echo "Uninstall cancelled."; exit 0 ;;
+esac
+
+if [ -f "$STATE_DIR/termux-x11.pid" ]; then
+    x11_pid="$(cat "$STATE_DIR/termux-x11.pid" 2>/dev/null || true)"
+    case "$x11_pid" in
+        ''|*[!0-9]*) ;;
+        *) kill "$x11_pid" 2>/dev/null || true ;;
+    esac
+fi
+
+if command -v proot-distro >/dev/null 2>&1; then
+    if proot-distro list 2>/dev/null | grep -q 'novaris'; then
+        echo "Removing Novaris Debian userspace..."
+        proot-distro remove novaris || {
+            echo "Warning: could not remove the Novaris userspace automatically." >&2
+            echo "You can retry with: proot-distro remove novaris" >&2
+        }
+    fi
+fi
+
+rm -f "$PREFIX/bin/novaris" \
+      "$PREFIX/bin/novaris-mode" \
+      "$PREFIX/bin/novaris-run-gui" \
+      "$PREFIX/bin/novaris-uninstall" \
+      "$PREFIX/bin/novaris-update"
+rm -rf "$PREFIX/opt/novaris-termux" "$STATE_DIR"
+
+echo "Novaris Termux edition has been uninstalled."
