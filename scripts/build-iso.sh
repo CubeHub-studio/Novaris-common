@@ -13,8 +13,7 @@ fail() { echo "[Novaris build] ERROR: $*" >&2; exit 1; }
 command -v apt-get >/dev/null || fail "Requires Ubuntu/Debian build tools."
 mkdir -p "$WORK_DIR" "$OUT_DIR"
 sudo apt-get update
-sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends build-essential bc bison flex libssl-dev libelf-dev libncurses-dev dwarves cpio xorriso grub-pc-bin grub-efi-amd64-bin mtools dosfstools busybox-static wget ca-certificates xz-utils
-BUSYBOX="$(command -v busybox)"
+sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends build-essential bc bison flex libssl-dev libelf-dev libncurses-dev dwarves cpio xorriso grub-pc-bin grub-efi-amd64-bin mtools dosfstools debootstrap wget ca-certificates xz-utils
 log "Downloading Linux kernel $KERNEL_VERSION"
 cd "$WORK_DIR"
 if [[ ! -d "linux-$KERNEL_VERSION" ]]; then
@@ -28,32 +27,41 @@ make -s olddefconfig
 make -j"$JOBS" bzImage
 KERNEL_IMAGE="$WORK_DIR/linux-$KERNEL_VERSION/arch/x86/boot/bzImage"
 [[ -s "$KERNEL_IMAGE" ]] || fail "Kernel build failed."
-log "Assembling Novaris base filesystem"
-rm -rf "$ROOTFS" "$ISO_ROOT"
-mkdir -p "$ROOTFS"/{bin,sbin,etc/novaris,proc,sys,dev,run,tmp,root,usr/bin,usr/sbin,var/log,boot}
-cp "$BUSYBOX" "$ROOTFS/bin/busybox"
-sudo chroot "$ROOTFS" /bin/busybox --install -s /bin
-for applet in sh mount switch_root blkid; do
-  [[ -x "$ROOTFS/bin/$applet" ]] || fail "The BusyBox build is missing the required '$applet' applet."
-done
-cp "$ROOT_DIR/scripts/init" "$ROOTFS/init"
-chmod 0755 "$ROOTFS/init"
-cp "$ROOT_DIR/scripts/novaris-mode" "$ROOTFS/usr/bin/novaris-mode"
-cp "$ROOT_DIR/scripts/novaris-register-autostart" "$ROOTFS/usr/bin/novaris-register-autostart"
-chmod 0755 "$ROOTFS/usr/bin/novaris-mode" "$ROOTFS/usr/bin/novaris-register-autostart"
-printf '%s\n' "1.0.0-alpha" > "$ROOTFS/etc/novaris/version"
-printf '%s\n' terminal > "$ROOTFS/etc/novaris/default-mode"
-mkdir -p "$ROOTFS/etc/novaris/autostart.d" "$ROOTFS/etc/novaris/essential.d"
-echo '# Package startup scripts require user approval.' > "$ROOTFS/etc/novaris/autostart.d/README"
-echo '# Safe-mode essential service allowlist.' > "$ROOTFS/etc/novaris/essential.d/README"
-tar -C "$ROOTFS" --numeric-owner -czf "$WORK_DIR/novaris-rootfs.tar.gz" .
-(cd "$ROOTFS" && find . -print0 | cpio --null -o --format=newc 2>/dev/null | gzip -9 > "$WORK_DIR/novaris-initramfs.cpio.gz")
-mkdir -p "$ISO_ROOT/boot/grub"
+
+log "Building the persistent Novaris root filesystem"
+sudo rm -rf "$ROOTFS" "$ISO_ROOT"
+sudo mkdir -p "$ROOTFS" "$ISO_ROOT/boot/grub"
+sudo debootstrap --variant=minbase --include=bash,coreutils,util-linux,passwd,login,sudo,locales,ca-certificates,procps,iproute2,less,nano,tar,gzip,findutils,grep,sed,awk bookworm "$ROOTFS" http://deb.debian.org/debian
+sudo mkdir -p "$ROOTFS"/{etc/novaris,etc/novaris/autostart.d,etc/novaris/essential.d,etc/profile.d,var/lib/novaris,boot,run,tmp}
+sudo install -m 0755 "$ROOT_DIR/scripts/init" "$ROOTFS/init"
+sudo install -m 0755 "$ROOT_DIR/scripts/novaris-firstboot" "$ROOTFS/usr/sbin/novaris-firstboot"
+sudo install -m 0755 "$ROOT_DIR/scripts/novaris-mode" "$ROOTFS/usr/bin/novaris-mode"
+sudo install -m 0755 "$ROOT_DIR/scripts/novaris-register-autostart" "$ROOTFS/usr/bin/novaris-register-autostart"
+printf '%s\n' "1.0.0-alpha" | sudo tee "$ROOTFS/etc/novaris/version" >/dev/null
+printf '%s\n' terminal | sudo tee "$ROOTFS/etc/novaris/default-mode" >/dev/null
+printf '%s\n' '#!/bin/sh' 'if [ "$(id -u)" -eq 0 ] || id -nG "$USER" 2>/dev/null | grep -qw sudo; then NOVARIS_ACCOUNT_TYPE=Admin; else NOVARIS_ACCOUNT_TYPE=User; fi' 'export NOVARIS_ACCOUNT_TYPE' 'PS1="\\u@\\${NOVARIS_ACCOUNT_TYPE}-\\$ "' | sudo tee "$ROOTFS/etc/profile.d/novaris-prompt.sh" >/dev/null
+printf '%s\n' '# Package startup scripts require user approval.' | sudo tee "$ROOTFS/etc/novaris/autostart.d/README" >/dev/null
+printf '%s\n' '# Safe-mode essential service allowlist.' | sudo tee "$ROOTFS/etc/novaris/essential.d/README" >/dev/null
+printf '%s\n' 'Novaris 1.0.0-alpha' | sudo tee "$ROOTFS/etc/issue" >/dev/null
+sudo tee "$ROOTFS/etc/os-release" >/dev/null <<'OS'
+NAME="Novaris"
+PRETTY_NAME="Novaris 1.0.0-alpha"
+ID=novaris
+ID_LIKE=debian
+VERSION_ID="1.0.0-alpha"
+VERSION="1.0.0-alpha"
+HOME_URL="https://github.com/CubeHub-studio/Novaris-common"
+OS
+sudo chmod 1777 "$ROOTFS/tmp"
+sudo chroot "$ROOTFS" /bin/bash -c 'echo "en_US.UTF-8 UTF-8" > /etc/locale.gen; echo "en_CA.UTF-8 UTF-8" >> /etc/locale.gen; echo "en_GB.UTF-8 UTF-8" >> /etc/locale.gen; locale-gen'
+sudo chroot "$ROOTFS" /bin/bash -c 'passwd -l root >/dev/null 2>&1 || true'
+sudo tar -C "$ROOTFS" --numeric-owner -czf "$WORK_DIR/novaris-rootfs.tar.gz" .
+sudo sh -c "cd '$ROOTFS' && find . -print0 | cpio --null -o --format=newc 2>/dev/null | gzip -9 > '$WORK_DIR/novaris-initramfs.cpio.gz'"
 cp "$KERNEL_IMAGE" "$ISO_ROOT/boot/vmlinuz"
 cp "$WORK_DIR/novaris-initramfs.cpio.gz" "$ISO_ROOT/boot/initramfs.cpio.gz"
 cp "$ROOT_DIR/config/grub.cfg" "$ISO_ROOT/boot/grub/grub.cfg"
 grub-mkrescue -o "$OUT_DIR/Novaris-1.0.0-alpha-x86_64.iso" "$ISO_ROOT" >/dev/null
 log "Kernel: $KERNEL_IMAGE"
 log "Persistent rootfs: $WORK_DIR/novaris-rootfs.tar.gz"
-log "Initramfs: $WORK_DIR/novaris-initramfs.cpio.gz"
+log "Boot initramfs: $WORK_DIR/novaris-initramfs.cpio.gz"
 log "Live ISO: $OUT_DIR/Novaris-1.0.0-alpha-x86_64.iso"
