@@ -34,13 +34,18 @@ KERNEL_IMAGE="$WORK_DIR/linux-$KERNEL_VERSION/arch/x86/boot/bzImage"
 log "Building the persistent Novaris root filesystem"
 sudo rm -rf "$ROOTFS" "$ISO_ROOT"
 sudo mkdir -p "$ROOTFS" "$ISO_ROOT/boot/grub"
-sudo debootstrap --variant=minbase --include=bash,coreutils,util-linux,passwd,login,sudo,locales,ca-certificates,procps,iproute2,ncurses-bin,less,nano,tar,gzip,findutils,grep,sed,awk bookworm "$ROOTFS" http://deb.debian.org/debian
+sudo debootstrap --variant=minbase --include=bash,coreutils,util-linux,passwd,login,sudo,locales,ca-certificates,procps,iproute2,ncurses-bin,less,nano,tar,gzip,findutils,grep,sed,awk,wget,python3-minimal,busybox-static bookworm "$ROOTFS" http://deb.debian.org/debian
 sudo chroot "$ROOTFS" /bin/bash -c 'getent group sudo >/dev/null || groupadd sudo; command -v useradd >/dev/null; command -v chpasswd >/dev/null; command -v switch_root >/dev/null; command -v agetty >/dev/null; command -v locale-gen >/dev/null'
 sudo mkdir -p "$ROOTFS"/{etc/novaris,etc/novaris/autostart.d,etc/novaris/essential.d,etc/profile.d,var/lib/novaris,boot,run,tmp}
 sudo install -m 0755 "$ROOT_DIR/scripts/init" "$ROOTFS/init"
 sudo install -m 0755 "$ROOT_DIR/scripts/novaris-firstboot" "$ROOTFS/usr/sbin/novaris-firstboot"
 sudo install -m 0755 "$ROOT_DIR/scripts/novaris-mode" "$ROOTFS/usr/bin/novaris-mode"
 sudo install -m 0755 "$ROOT_DIR/scripts/novaris-register-autostart" "$ROOTFS/usr/bin/novaris-register-autostart"
+sudo install -m 0755 "$ROOT_DIR/scripts/novarissys" "$ROOTFS/usr/bin/novarissys"
+sudo mkdir -p "$ROOTFS/etc/sudoers.d"
+printf 'Defaults rootpw\n%%sudo ALL=(ALL:ALL) ALL\n' | sudo tee "$ROOTFS/etc/sudoers.d/novaris" >/dev/null
+sudo chmod 0440 "$ROOTFS/etc/sudoers.d/novaris"
+sudo chroot "$ROOTFS" /usr/sbin/visudo -cf /etc/sudoers
 printf '%s\n' "1.0.0-alpha" | sudo tee "$ROOTFS/etc/novaris/version" >/dev/null
 printf '%s\n' terminal | sudo tee "$ROOTFS/etc/novaris/default-mode" >/dev/null
 printf '%s\n' '#!/bin/sh' 'if [ "$(id -u)" -eq 0 ] || id -nG "$USER" 2>/dev/null | grep -qw sudo; then NOVARIS_ACCOUNT_TYPE=Admin; else NOVARIS_ACCOUNT_TYPE=User; fi' 'export NOVARIS_ACCOUNT_TYPE' "PS1='\\u@\${NOVARIS_ACCOUNT_TYPE}-$ '" | sudo tee "$ROOTFS/etc/profile.d/novaris-prompt.sh" >/dev/null
@@ -70,6 +75,21 @@ for applet in sh mount umount switch_root blkid cat sleep mkdir clear; do
 done
 sudo install -m 0755 "$ROOT_DIR/scripts/init" "$BOOTSTRAP/init"
 sudo sh -c "cd '$BOOTSTRAP' && find . -print0 | cpio --null -o --format=newc 2>/dev/null | gzip -9 > '$WORK_DIR/novaris-initramfs.cpio.gz'"
+
+log "Creating the Novaris release update package"
+UPDATE_ROOT="$WORK_DIR/update-payload"
+sudo rm -rf "$UPDATE_ROOT"
+sudo mkdir -p "$UPDATE_ROOT/rootfs" "$UPDATE_ROOT/boot/novaris" "$UPDATE_ROOT/rootfs/etc"
+for path in usr bin sbin lib lib64 opt; do
+  if [[ -e "$ROOTFS/$path" || -L "$ROOTFS/$path" ]]; then
+    sudo cp -a "$ROOTFS/$path" "$UPDATE_ROOT/rootfs/"
+  fi
+done
+sudo install -m 0644 "$ROOTFS/etc/os-release" "$UPDATE_ROOT/rootfs/etc/os-release"
+sudo install -m 0644 "$KERNEL_IMAGE" "$UPDATE_ROOT/boot/novaris/vmlinuz"
+sudo install -m 0644 "$WORK_DIR/novaris-initramfs.cpio.gz" "$UPDATE_ROOT/boot/novaris/initramfs.cpio.gz"
+sudo tar -C "$UPDATE_ROOT" -czf "$WORK_DIR/novaris-update.tar.gz" rootfs boot
+sudo sha256sum "$WORK_DIR/novaris-update.tar.gz" | sudo tee "$WORK_DIR/novaris-update.tar.gz.sha256" >/dev/null
 cp "$KERNEL_IMAGE" "$ISO_ROOT/boot/vmlinuz"
 cp "$WORK_DIR/novaris-initramfs.cpio.gz" "$ISO_ROOT/boot/initramfs.cpio.gz"
 cp "$ROOT_DIR/config/grub.cfg" "$ISO_ROOT/boot/grub/grub.cfg"
@@ -77,4 +97,6 @@ grub-mkrescue -o "$OUT_DIR/Novaris-1.0.0-alpha-x86_64.iso" "$ISO_ROOT" >/dev/nul
 log "Kernel: $KERNEL_IMAGE"
 log "Persistent rootfs: $WORK_DIR/novaris-rootfs.tar.gz"
 log "Boot initramfs: $WORK_DIR/novaris-initramfs.cpio.gz"
+log "Update package: $WORK_DIR/novaris-update.tar.gz"
+log "Update checksum: $WORK_DIR/novaris-update.tar.gz.sha256"
 log "Live ISO: $OUT_DIR/Novaris-1.0.0-alpha-x86_64.iso"
