@@ -1,33 +1,57 @@
 # Novaris
 
-**Novaris 1.0.0-alpha** is an experimental Linux distribution project being developed as an independent system, not as a remaster of an existing distribution.
+**Novaris 1.0.0-alpha** is an experimental x86_64 Linux distribution project. It uses a minimal Debian Bookworm package base for its initial userspace while providing Novaris-specific boot policy, setup, account conventions, and system tooling.
 
-## Current alpha scope
+## Boot and installation
 
-The first milestone is a bootable x86_64 ISO with BIOS and UEFI boot support. It currently provides a minimal terminal environment and the foundations for Novaris boot-mode and package-startup policies.
+The installer is built from the `install` branch. It deploys a persistent ext4 root filesystem built from `main`, installs the Linux kernel and bootstrap initramfs, and configures GRUB for BIOS or UEFI.
 
-- **Boot to Novaris:** starts in terminal mode by default; a package may request GUI mode when a graphical stack is available.
-- **Force terminal mode:** overrides graphical-mode requests for that boot.
-- **Safe mode:** terminal-only; package startup hooks are not run.
-- **Package startup consent:** package installers must ask before registering an after-boot hook. Declining leaves the package installed without automatic startup.
+The installer automatically partitions the selected disk only after the user confirms the destructive warning. **All data on the selected disk is erased.**
 
-## Important alpha limitations
+## First boot
 
-- The current initramfs uses the distribution-provided static BusyBox binary as temporary bootstrap userspace. It is not yet a Novaris-authored userspace.
-- GUI mode is an API/boot-policy placeholder in this alpha. No display server, desktop, or SDDM is included yet; a GUI request falls back to the terminal.
-- The initial root filesystem is an initramfs and is not yet an installed, persistent operating system. Changes made during a live boot are temporary.
-- The package startup helper is a prototype consent mechanism, not a secure package manager. A future package manager must validate package names, paths, ownership, signatures, and permissions.
+The first installed boot runs the Novaris first-time setup:
+
+1. Select United States (US/USA), Canada, or United Kingdom (UK) using the arrow keys.
+2. Create the mandatory first Administrator account.
+3. Set and confirm its password using hidden input.
+4. Save the selected locale and region, account database, password hashes, and setup-completion marker to the persistent root filesystem.
+
+The three regional locale choices are `en_US.UTF-8`, `en_CA.UTF-8`, and `en_GB.UTF-8`. Setup runs only once unless its completion marker is deliberately removed.
+
+## Accounts and terminal
+
+- At least one Administrator account is required.
+- Administrator accounts belong to the `sudo` group and can perform privileged operations.
+- Standard User accounts do not belong to the `sudo` group. They can use `su -` and authenticate with the root password, which is initialized to the first Administrator's password.
+- The terminal prompt follows `{account-name}@{account-type}-$`, with `Admin` or `User` as the account type.
+- Passwords are stored as system password hashes, not plaintext.
+
+## Boot modes
+
+GRUB provides three installed-system entries:
+
+- **Boot to Novaris:** terminal by default; packages may request graphical mode when a graphical stack is available.
+- **Boot to Novaris (force terminal mode, ignore graphical mode requests):** forces terminal mode.
+- **Boot to Novaris (Safe mode):** terminal-only and skips package startup hooks.
+
+GUI mode remains a boot-policy/API placeholder in this alpha. No display server, desktop, or SDDM is included yet.
+
+## Package startup
+
+Package installers must use `novaris-register-autostart` to request explicit permission before registering an after-boot hook. Safe mode does not run those hooks. The helper is a prototype consent mechanism, not yet a complete secure package manager.
 
 ## Build
 
-The ISO is built by GitHub Actions using `scripts/build-iso.sh`. Run the **Build Novaris ISO** workflow manually or push to `main`. The artifact is named `novaris-iso-<commit>`.
+GitHub Actions builds the base kernel, persistent root filesystem, initramfs, and live ISO with `scripts/build-iso.sh`. The installer workflow on the `install` branch separately assembles the installer ISO using those assets.
 
-The build currently targets x86_64 and downloads the pinned Linux kernel source release specified by `NOVARIS_KERNEL_VERSION` (default: 6.12.50).
+The kernel source release is pinned by `NOVARIS_KERNEL_VERSION` (default: 6.12.50). The initial target is x86_64 with BIOS and UEFI boot support.
 
 ## Repository layout
 
-- `scripts/build-iso.sh` — kernel, initramfs, and ISO build.
-- `scripts/init` — PID 1 for the alpha live system.
+- `scripts/build-iso.sh` — kernel, persistent root filesystem, initramfs, and live ISO build.
+- `scripts/init` — PID 1; mounts the installed root filesystem and starts the first-boot flow.
+- `scripts/novaris-firstboot` — regional selection and initial Administrator account creation.
 - `scripts/novaris-mode` — package-facing terminal/GUI mode API prototype.
 - `scripts/novaris-register-autostart` — explicit startup-consent helper.
 - `config/grub.cfg` — three-entry boot menu.
