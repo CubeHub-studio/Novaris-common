@@ -80,3 +80,7 @@ The updater checks the newest published GitHub release in this repository. If no
 ### Publishing a Novaris update
 
 The build workflow produces the updater archive and checksum as separate artifacts. To publish an update, create a GitHub Release with a version tag newer than the installed version and attach both files with the exact names `novaris-update.tar.gz` and `novaris-update.tar.gz.sha256`. The updater checks the newest published release and requires both assets. Publishing releases remains a manual maintainer step.
+
+## Termux edition
+
+A separate ARM64 edition for Android is maintained on the [termux-edition branch](https://github.com/CubeHub-studio/Novaris-common/tree/termux-edition). It runs as a Termux userspace on Android's existing kernel and supports command-line mode by default, with optional Termux:X11 integration. See [termux/README.md](https://github.com/CubeHub-studio/Novaris-common/blob/termux-edition/termux/README.md) for installation and package integration.
