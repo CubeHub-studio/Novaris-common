@@ -12,6 +12,8 @@ fail() { echo "[Novaris build] ERROR: $*" >&2; exit 1; }
 [[ "$(uname -m)" == x86_64 ]] || fail "Requires an x86_64 Linux build host."
 command -v apt-get >/dev/null || fail "Requires Ubuntu/Debian build tools."
 mkdir -p "$WORK_DIR" "$OUT_DIR"
+bash -n "$ROOT_DIR/scripts/build-iso.sh" "$ROOT_DIR/scripts/novaris-firstboot"
+sh -n "$ROOT_DIR/scripts/init" "$ROOT_DIR/scripts/novaris-mode" "$ROOT_DIR/scripts/novaris-register-autostart"
 sudo apt-get update
 sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends build-essential bc bison flex libssl-dev libelf-dev libncurses-dev dwarves cpio xorriso grub-pc-bin grub-efi-amd64-bin mtools dosfstools debootstrap wget ca-certificates xz-utils
 log "Downloading Linux kernel $KERNEL_VERSION"
@@ -32,6 +34,7 @@ log "Building the persistent Novaris root filesystem"
 sudo rm -rf "$ROOTFS" "$ISO_ROOT"
 sudo mkdir -p "$ROOTFS" "$ISO_ROOT/boot/grub"
 sudo debootstrap --variant=minbase --include=bash,coreutils,util-linux,passwd,login,sudo,locales,ca-certificates,procps,iproute2,ncurses-bin,less,nano,tar,gzip,findutils,grep,sed,awk bookworm "$ROOTFS" http://deb.debian.org/debian
+sudo chroot "$ROOTFS" /bin/bash -c 'getent group sudo >/dev/null || groupadd sudo; command -v useradd >/dev/null; command -v chpasswd >/dev/null; command -v switch_root >/dev/null; command -v agetty >/dev/null; command -v locale-gen >/dev/null'
 sudo mkdir -p "$ROOTFS"/{etc/novaris,etc/novaris/autostart.d,etc/novaris/essential.d,etc/profile.d,var/lib/novaris,boot,run,tmp}
 sudo install -m 0755 "$ROOT_DIR/scripts/init" "$ROOTFS/init"
 sudo install -m 0755 "$ROOT_DIR/scripts/novaris-firstboot" "$ROOTFS/usr/sbin/novaris-firstboot"
