@@ -38,14 +38,17 @@ fi
 if [ ! -e /var/lib/novaris/firstboot-complete ]; then
     /usr/sbin/novaris-firstboot
 fi
-'
-USERNAME="$(proot-distro login debian -- /bin/cat /etc/novaris/username | tail -n 1 | tr -d '\r')"
+cat /etc/novaris/username
+' > "$NOVARIS_STATE_DIR/username.tmp"
+
+USERNAME="$(tail -n 1 "$NOVARIS_STATE_DIR/username.tmp" | tr -d '\r')"
+rm -f "$NOVARIS_STATE_DIR/username.tmp"
 case "$USERNAME" in
     ""|*[!A-Za-z0-9._-]*) echo "Novaris: first-boot setup did not return a valid account." >&2; exit 1 ;;
 esac
+
 mkdir -p "$NOVARIS_STATE_DIR"
-printf '%s\n' "$USERNAME" > "$NOVARIS_STATE_DIR/username"
 printf '%s\n' terminal > "$NOVARIS_STATE_DIR/active-mode"
 echo
 echo "Novaris userspace is ready. Type 'sudo shutdown' to exit Novaris."
-exec proot-distro login debian --shared-tmp --user "$USERNAME" -- /bin/bash --login
+exec proot-distro login debian --user "$USERNAME" -- /bin/bash --login

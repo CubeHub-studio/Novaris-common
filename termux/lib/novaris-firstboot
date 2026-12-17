@@ -56,6 +56,10 @@ while true; do
   break
 done
 useradd --create-home --shell /bin/bash --groups sudo "$USERNAME"
+USER_HOME="$(getent passwd "$USERNAME" | cut -d: -f6)"
+if [[ -f "$USER_HOME/.bashrc" ]]; then
+  printf '\n[ -r /etc/profile.d/novaris-prompt.sh ] && . /etc/profile.d/novaris-prompt.sh\n' >> "$USER_HOME/.bashrc"
+fi
 printf '%s:%s\nroot:%s\n' "$USERNAME" "$PASSWORD" "$PASSWORD" | chpasswd
 unset PASSWORD CONFIRM
 if ! grep -qE "^[[:space:]#]*${REGION_LOCALE//./\\.}[[:space:]]+UTF-8" /etc/locale.gen; then
