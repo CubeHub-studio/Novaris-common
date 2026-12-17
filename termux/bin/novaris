@@ -1,0 +1,15 @@
+#!/data/data/com.termux/files/usr/bin/sh
+set -eu
+. "${PREFIX:-/data/data/com.termux/files/usr}/opt/novaris-termux/lib/common.sh"
+VERSION="$(cat "$NOVARIS_STATE_DIR/version" 2>/dev/null || echo "1.0.0-termux")"
+ACTIVE="$(cat "$NOVARIS_STATE_DIR/active-mode" 2>/dev/null || echo "terminal")"
+echo "Novaris $VERSION (Termux edition)"
+echo "Architecture: $(uname -m)"
+echo "Environment: Termux / Android"
+echo "Active mode: $ACTIVE"
+if novaris_x11_available; then
+    echo "Graphical mode: available (Termux:X11 detected)"
+else
+    echo "Graphical mode: unavailable (command-line only)"
+fi
+echo "Use 'novaris-mode status' to inspect modes."

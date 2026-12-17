@@ -1,0 +1,6 @@
+#!/data/data/com.termux/files/usr/bin/sh
+set -eu
+PREFIX="${PREFIX:-/data/data/com.termux/files/usr}"
+rm -f "$PREFIX/bin/novaris" "$PREFIX/bin/novaris-mode" "$PREFIX/bin/novaris-run-gui" "$PREFIX/bin/novaris-uninstall"
+rm -rf "$PREFIX/opt/novaris-termux" "$HOME/.novaris"
+echo "Novaris Termux edition has been removed."
