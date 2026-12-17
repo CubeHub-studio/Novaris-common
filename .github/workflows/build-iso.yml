@@ -181,8 +181,8 @@ jobs:
           GRUB
 
           grub-mkrescue -o "$OUT_DIR/Novaris-$(cat VERSION)-installer-x86_64.iso" "$ISO_ROOT"
-          file "$OUT_DIR/Novaris-1.0.0-alpha-installer-x86_64.iso"
-          sha256sum "$OUT_DIR/Novaris-1.0.0-alpha-installer-x86_64.iso"
+          file "$OUT_DIR/Novaris-$(cat VERSION)-installer-x86_64.iso"
+          sha256sum "$OUT_DIR/Novaris-$(cat VERSION)-installer-x86_64.iso"
 
       - name: Ensure preinstalled ISO excludes installer source
         run: |
