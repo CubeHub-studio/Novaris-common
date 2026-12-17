@@ -11,20 +11,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Check POSIX shell scripts
+      - name: Check shell syntax
         run: |
           set -eu
-          for file in install.sh lib/common.sh bin/novaris-mode bin/novaris-run-gui bin/novaris-uninstall bin/novaris-update termux/bin/novaris; do
+          for file in install.sh lib/common.sh bin/novaris-mode bin/novaris-run-gui bin/novaris-uninstall bin/novaris-update termux/bin/novaris termux/lib/novaris-firstboot termux/lib/novaris-profile.sh; do
             sh -n "$file"
           done
-      - name: Check Bash scripts
+      - name: Verify the independent runtime
         run: |
-          bash -n termux/lib/novaris-firstboot
-          bash -n termux/lib/novaris-profile.sh
-      - name: Verify important behavior is present
-        run: |
-          grep -Fq '%sudo ALL=(ALL:ALL) ALL' termux/bin/novaris
-          grep -Fq 'sudo shutdown' termux/bin/novaris
-          grep -Fq 'sudo reboot' termux/bin/novaris
-          grep -Fq 'exec /bin/bash --login' termux/lib/novaris-profile.sh
-          grep -Fq 'NOVARIS_ACCOUNT_TYPE=Admin' termux/lib/novaris-profile.sh
+          set -eu
+          grep -Fq 'var/lib/novaris/rootfs' termux/bin/novaris
+          grep -Fq 'exec proot' termux/bin/novaris
+          grep -Fq 'novaris-rootfs-aarch64.tar.gz' install.sh
+          grep -Fq 'sha256sum -c' install.sh
+          grep -Fq 'CONFIG_STATIC=y' .github/workflows/build-termux-rootfs.yml
+          grep -Fq 'busybox-1.37.0' .github/workflows/build-termux-rootfs.yml
+          ! grep -Fq 'proot-distro' termux/bin/novaris
+          ! grep -Fq 'apt-get' termux/bin/novaris
