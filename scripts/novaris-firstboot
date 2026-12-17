@@ -12,7 +12,8 @@ draw_menu() {
   clear
   echo "Novaris 1.0.0-alpha — First-time setup"
   echo
-  echo "Language:"
+  echo "language:"
+  echo "Region?"
   for i in 0 1 2; do
     if (( i == selected )); then printf '>>%s<<\n' "${regions[$i]}"; else printf '  %s\n' "${regions[$i]}"; fi
   done
