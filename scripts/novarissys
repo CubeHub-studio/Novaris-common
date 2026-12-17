@@ -78,6 +78,7 @@ NEW_VERSION="${RELEASE_FIELDS[0]:-}"
 PACKAGE_URL="${RELEASE_FIELDS[1]:-}"
 CHECKSUM_URL="${RELEASE_FIELDS[2]:-}"
 [[ -n "$NEW_VERSION" && -n "$PACKAGE_URL" && -n "$CHECKSUM_URL" ]] || { echo "Novaris: release metadata is incomplete." >&2; exit 1; }
+[[ "$NEW_VERSION" =~ ^[0-9]+([.][0-9]+)*(-[A-Za-z0-9.-]+)?$ ]] || { echo "Novaris: release tag is not a supported version number." >&2; exit 1; }
 
 if [[ "$NEW_VERSION" == "$CURRENT_VERSION" ]] || ! printf '%s\n%s\n' "$CURRENT_VERSION" "$NEW_VERSION" | sort -V -C; then
   echo "Your system is up to date!"
