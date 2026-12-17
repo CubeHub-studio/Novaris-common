@@ -79,4 +79,4 @@ if [ "$ROOT_READY" = 1 ]; then
   while true; do /sbin/agetty --noclear console 38400 linux; done
 fi
 echo "Novaris live environment is ready."
-while true; do /bin/bash; done
+while true; do /bin/sh; done
