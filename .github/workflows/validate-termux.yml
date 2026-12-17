@@ -1,0 +1,30 @@
+name: Validate Novaris Termux edition
+
+on:
+  push:
+    branches: [termux-edition]
+  pull_request:
+    branches: [termux-edition]
+
+jobs:
+  shell-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check POSIX shell scripts
+        run: |
+          set -eu
+          for file in install.sh lib/common.sh bin/novaris-mode bin/novaris-run-gui bin/novaris-uninstall bin/novaris-update termux/bin/novaris; do
+            sh -n "$file"
+          done
+      - name: Check Bash scripts
+        run: |
+          bash -n termux/lib/novaris-firstboot
+          bash -n termux/lib/novaris-profile.sh
+      - name: Verify important behavior is present
+        run: |
+          grep -Fq 'sudo ALL=(ALL:ALL) ALL' /dev/null && exit 1 || true
+          grep -Fq 'sudo shutdown' termux/bin/novaris
+          grep -Fq 'sudo reboot' termux/bin/novaris
+          grep -Fq 'exec /bin/bash --login' termux/lib/novaris-profile.sh
+          grep -Fq 'NOVARIS_ACCOUNT_TYPE=Admin' termux/lib/novaris-profile.sh

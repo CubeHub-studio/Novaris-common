@@ -6,6 +6,7 @@ command -v proot-distro >/dev/null 2>&1 || {
     echo "Novaris: proot-distro is missing. Run: pkg install proot-distro" >&2
     exit 1
 }
+
 PAYLOAD="$HOME/.novaris/payload"
 mkdir -p "$PAYLOAD"
 cp "$NOVARIS_INSTALL_DIR/lib/novaris-firstboot" "$PAYLOAD/novaris-firstboot"
@@ -18,7 +19,7 @@ if ! proot-distro login novaris -- /bin/true >/dev/null 2>&1; then
     proot-distro install --override-alias novaris debian
 fi
 
-echo "Novaris: starting the Novaris userspace..."
+echo "Novaris: preparing the Novaris userspace..."
 proot-distro login --termux-home novaris -- /bin/bash -lc '
 set -e
 if [ ! -e /var/lib/novaris/termux-userspace-ready ]; then
@@ -27,16 +28,45 @@ if [ ! -e /var/lib/novaris/termux-userspace-ready ]; then
     apt-get install -y bash coreutils passwd sudo locales ncurses-bin grep sed util-linux
     mkdir -p /etc/novaris /var/lib/novaris /etc/profile.d
     install -m 0755 /root/.novaris/payload/novaris-firstboot /usr/sbin/novaris-firstboot
-    install -m 0644 /root/.novaris/payload/novaris-profile.sh /etc/profile.d/novaris-prompt.sh
-    printf "%s\n" "1.0.0-alpha-termux" > /etc/novaris/version
-    printf "%s\n" "terminal" > /etc/novaris/default-mode
-    printf "Defaults rootpw\n%%sudo ALL=(ALL:ALL) ALL\n" > /etc/sudoers.d/novaris
-    chmod 0440 /etc/sudoers.d/novaris
+    printf "%s\\n" "1.0.0-alpha-termux" > /etc/novaris/version
+    printf "%s\\n" "terminal" > /etc/novaris/default-mode
     touch /var/lib/novaris/termux-userspace-ready
 fi
+
+# Refresh the Novaris profile on every launch, including existing installations.
+mkdir -p /etc/profile.d
+install -m 0644 /root/.novaris/payload/novaris-profile.sh /etc/profile.d/novaris-prompt.sh
+
 if [ ! -e /var/lib/novaris/firstboot-complete ]; then
     /usr/sbin/novaris-firstboot
 fi
+
+NOVARIS_USER="$(cat /etc/novaris/username)"
+case "$NOVARIS_USER" in
+    ""|*[!A-Za-z0-9._-]*) echo "Novaris: invalid configured username." >&2; exit 1 ;;
+esac
+
+# Repair sudo membership and policy for users created by earlier releases.
+usermod -aG sudo "$NOVARIS_USER"
+printf "%s\\n" "%sudo ALL=(ALL:ALL) ALL" > /etc/sudoers.d/novaris
+chmod 0440 /etc/sudoers.d/novaris
+visudo -cf /etc/sudoers >/dev/null
+
+USER_HOME="/home/$NOVARIS_USER"
+mkdir -p "$USER_HOME"
+touch "$USER_HOME/.bashrc"
+BASHRC_LINE=". /etc/profile.d/novaris-prompt.sh"
+if ! grep -Fqx "$BASHRC_LINE" "$USER_HOME/.bashrc"; then
+    printf "%s\\n" "$BASHRC_LINE" >> "$USER_HOME/.bashrc"
+fi
+
+# Bash reads .bash_profile (if present) instead of .profile at login.
+touch "$USER_HOME/.bash_profile"
+LOGIN_LINE="[ -f ~/.bashrc ] && . ~/.bashrc"
+if ! grep -Fqx "$LOGIN_LINE" "$USER_HOME/.bash_profile"; then
+    printf "%s\\n" "$LOGIN_LINE" >> "$USER_HOME/.bash_profile"
+fi
+chown -R "$NOVARIS_USER:$NOVARIS_USER" "$USER_HOME"
 '
 USERNAME="$(proot-distro login novaris -- /bin/cat /etc/novaris/username | tail -n 1 | tr -d '\r')"
 case "$USERNAME" in
@@ -46,5 +76,7 @@ mkdir -p "$NOVARIS_STATE_DIR"
 printf '%s\n' "$USERNAME" > "$NOVARIS_STATE_DIR/username"
 printf '%s\n' terminal > "$NOVARIS_STATE_DIR/active-mode"
 echo
-echo "Novaris userspace is ready. Type 'sudo shutdown' to exit Novaris."
+echo "Novaris userspace is ready."
+echo "Admin prompt: username@Admin-$"
+echo "Use 'sudo shutdown' to return to Termux or 'sudo reboot' to restart the Novaris shell."
 exec proot-distro login --shared-tmp --user "$USERNAME" novaris -- /bin/bash --login
