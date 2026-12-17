@@ -16,7 +16,7 @@ In Termux:
 ```sh
 pkg update
 pkg install git
-git clone https://github.com/CubeHub-studio/Novaris-common.git
+git clone --branch termux-edition --single-branch https://github.com/CubeHub-studio/Novaris-common.git
 cd Novaris-common/termux
 sh install.sh
 ```
