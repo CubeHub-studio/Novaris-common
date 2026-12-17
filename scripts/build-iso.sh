@@ -65,11 +65,11 @@ printf '%s\n' '# Safe-mode essential service allowlist.' | sudo tee "$ROOTFS/etc
 printf '%s\n' "Novaris $NOVARIS_VERSION" | sudo tee "$ROOTFS/etc/issue" >/dev/null
 sudo tee "$ROOTFS/etc/os-release" >/dev/null <<'OS'
 NAME="Novaris"
-PRETTY_NAME="Novaris 1.0.0-alpha"
+PRETTY_NAME="Novaris $NOVARIS_VERSION"
 ID=novaris
 ID_LIKE=debian
-VERSION_ID="1.0.0-alpha"
-VERSION="1.0.0-alpha"
+VERSION_ID="$NOVARIS_VERSION"
+VERSION="$NOVARIS_VERSION"
 HOME_URL="https://github.com/CubeHub-studio/Novaris-common"
 OS
 sudo chmod 1777 "$ROOTFS/tmp"
