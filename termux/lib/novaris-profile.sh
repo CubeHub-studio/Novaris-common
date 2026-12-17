@@ -1,6 +1,6 @@
 #!/bin/sh
 if [ -n "${BASH_VERSION:-}" ]; then
-    if [ "$(id -u)" -eq 0 ] || id -nG 2>/dev/null | grep -qw sudo; then
+    if [ "$(id -u)" -eq 0 ] || id -nG "$USER" 2>/dev/null | grep -qw sudo; then
         NOVARIS_ACCOUNT_TYPE=Admin
     else
         NOVARIS_ACCOUNT_TYPE=User

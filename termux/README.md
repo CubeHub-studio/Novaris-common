@@ -36,7 +36,7 @@ On first launch, Novaris opens its first-boot language selector and account crea
 - Canada — `en_CA.UTF-8`
 - United Kingdom (UK) — `en_GB.UTF-8`
 
-Then create the Novaris administrator username and password. Novaris stores this account inside its own proot Linux userspace; it does not create an Android device account.
+Then create the Novaris administrator username and password. The account is created inside Novaris's proot Linux userspace, not as an Android device account.
 
 After setup, Novaris opens its Bash prompt. Enter:
 
@@ -56,8 +56,12 @@ novaris-mode terminal
 novaris-mode gui
 ```
 
-Graphical mode is available only when both the Termux:X11 Android package (`com.termux.x11`) and the `termux-x11` command are detected. If either is missing, Novaris remains command-line-only.
+Graphical mode is available only when both the Termux:X11 Android package (`com.termux.x11`) and the `termux-x11` command are detected. GUI applications installed inside the Debian userspace can be launched with:
+
+```sh
+novaris-run-gui -- application [arguments...]
+```
 
 ## Architecture and limitations
 
-This edition uses the real Novaris first-boot selector/account-creation flow and Novaris-style account prompt, hosted in an ARM64 Debian userspace. It does not run the x86_64 Novaris kernel or its PID 1 init script: Android owns the kernel and boot process, and proot cannot replace them. Novaris accounts exist only inside this isolated userspace. No paid service or root access is required.
+This edition uses the Novaris first-boot selector/account-creation flow and Novaris-style account prompt in an ARM64 Debian userspace. It does not run the x86_64 Novaris kernel or its PID 1 init script: Android owns the kernel and boot process, and proot cannot replace them. Novaris accounts exist only inside this isolated userspace. No paid service or root access is required.

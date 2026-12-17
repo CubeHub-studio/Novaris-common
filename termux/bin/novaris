@@ -43,9 +43,9 @@ USERNAME="$(proot-distro login debian -- /bin/cat /etc/novaris/username | tail -
 case "$USERNAME" in
     ""|*[!A-Za-z0-9._-]*) echo "Novaris: first-boot setup did not return a valid account." >&2; exit 1 ;;
 esac
-
 mkdir -p "$NOVARIS_STATE_DIR"
+printf '%s\n' "$USERNAME" > "$NOVARIS_STATE_DIR/username"
 printf '%s\n' terminal > "$NOVARIS_STATE_DIR/active-mode"
 echo
 echo "Novaris userspace is ready. Type 'sudo shutdown' to exit Novaris."
-exec proot-distro login debian --user "$USERNAME" -- /bin/bash --login
+exec proot-distro login debian --shared-tmp --user "$USERNAME" -- /bin/bash --login
