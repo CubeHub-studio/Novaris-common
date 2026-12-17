@@ -67,7 +67,7 @@ if [ "$MODE" = gui ]; then
 fi
 if [ "$ROOT_READY" = 1 ]; then
   if [ ! -e /var/lib/novaris/firstboot-complete ]; then
-    /usr/sbin/novaris-firstboot || { echo "Novaris first-boot setup failed; entering maintenance shell."; exec /bin/bash; }
+    /usr/sbin/novaris-firstboot || { echo "Novaris first-boot setup failed; entering maintenance shell."; while true; do /bin/bash; done; }
   fi
   if [ "$SAFE" != 1 ]; then
     for hook in /etc/novaris/autostart.d/*; do
@@ -76,7 +76,7 @@ if [ "$ROOT_READY" = 1 ]; then
     done
   fi
   echo "Novaris terminal is ready."
-  exec /sbin/agetty --noclear console 38400 linux
+  while true; do /sbin/agetty --noclear console 38400 linux; done
 fi
 echo "Novaris live environment is ready."
-exec /bin/bash
+while true; do /bin/bash; done
