@@ -31,7 +31,7 @@ KERNEL_IMAGE="$WORK_DIR/linux-$KERNEL_VERSION/arch/x86/boot/bzImage"
 log "Building the persistent Novaris root filesystem"
 sudo rm -rf "$ROOTFS" "$ISO_ROOT"
 sudo mkdir -p "$ROOTFS" "$ISO_ROOT/boot/grub"
-sudo debootstrap --variant=minbase --include=bash,coreutils,util-linux,passwd,login,sudo,locales,ca-certificates,procps,iproute2,less,nano,tar,gzip,findutils,grep,sed,awk bookworm "$ROOTFS" http://deb.debian.org/debian
+sudo debootstrap --variant=minbase --include=bash,coreutils,util-linux,passwd,login,sudo,locales,ca-certificates,procps,iproute2,ncurses-bin,less,nano,tar,gzip,findutils,grep,sed,awk bookworm "$ROOTFS" http://deb.debian.org/debian
 sudo mkdir -p "$ROOTFS"/{etc/novaris,etc/novaris/autostart.d,etc/novaris/essential.d,etc/profile.d,var/lib/novaris,boot,run,tmp}
 sudo install -m 0755 "$ROOT_DIR/scripts/init" "$ROOTFS/init"
 sudo install -m 0755 "$ROOT_DIR/scripts/novaris-firstboot" "$ROOTFS/usr/sbin/novaris-firstboot"
