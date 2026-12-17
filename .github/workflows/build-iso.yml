@@ -129,16 +129,42 @@ jobs:
           mount -t proc proc /proc 2>/dev/null || true
           mount -t sysfs sysfs /sys 2>/dev/null || true
           mkdir -p /iso /newroot
-          mount -t iso9660 -o ro /dev/sr0 /iso 2>/dev/null || true
-          if [ ! -s /iso/boot/installer-rootfs.tar.gz ]; then
-            echo "Installer rootfs not found on ISO."
+          if ! mount -t iso9660 -o ro /dev/sr0 /iso 2>/dev/null; then
+            echo "ERROR: Could not mount the installer ISO from /dev/sr0."
             exec /bin/sh
           fi
-          tar -xzf /iso/boot/installer-rootfs.tar.gz -C /newroot
-          mount -o move /dev /newroot/dev
-          mount -o move /proc /newroot/proc
-          mount -o move /sys /newroot/sys
+          if [ ! -s /iso/boot/installer-rootfs.tar.gz ]; then
+            echo "ERROR: Installer rootfs not found at /boot/installer-rootfs.tar.gz on the ISO."
+            exec /bin/sh
+          fi
+          if ! mount -t tmpfs -o mode=0755 tmpfs /newroot; then
+            echo "ERROR: Could not mount a temporary filesystem for the installer root."
+            exec /bin/sh
+          fi
+          if ! tar -xzf /iso/boot/installer-rootfs.tar.gz -C /newroot; then
+            echo "ERROR: Could not extract the installer root filesystem."
+            exec /bin/sh
+          fi
+          if [ ! -x /newroot/init ]; then
+            echo "ERROR: Extracted installer root does not contain an executable /init."
+            exec /bin/sh
+          fi
+          mkdir -p /newroot/dev /newroot/proc /newroot/sys
+          if ! mount -o move /dev /newroot/dev; then
+            echo "ERROR: Could not move /dev into the installer root."
+            exec /bin/sh
+          fi
+          if ! mount -o move /proc /newroot/proc; then
+            echo "ERROR: Could not move /proc into the installer root."
+            exec /bin/sh
+          fi
+          if ! mount -o move /sys /newroot/sys; then
+            echo "ERROR: Could not move /sys into the installer root."
+            exec /bin/sh
+          fi
           exec switch_root /newroot /init
+          echo "ERROR: switch_root failed to start the installer."
+          exec /bin/sh
           BOOT
           sudo chmod 0755 "$BOOTSTRAP/init"
           cd "$BOOTSTRAP"
