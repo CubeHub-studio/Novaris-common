@@ -6,7 +6,7 @@ command -v proot-distro >/dev/null 2>&1 || {
     echo "Novaris: proot-distro is missing. Run: pkg install proot-distro" >&2
     exit 1
 }
-ROOTFS="$PREFIX/var/lib/proot-distro/installed-rootfs/debian"
+ROOTFS="$PREFIX/var/lib/proot-distro/installed-rootfs/novaris"
 PAYLOAD="$HOME/.novaris/payload"
 mkdir -p "$PAYLOAD"
 cp "$NOVARIS_INSTALL_DIR/lib/novaris-firstboot" "$PAYLOAD/novaris-firstboot"
@@ -15,12 +15,12 @@ chmod 700 "$PAYLOAD/novaris-firstboot"
 chmod 600 "$PAYLOAD/novaris-profile.sh"
 
 if [ ! -d "$ROOTFS" ]; then
-    echo "Novaris: preparing its ARM64 Linux userspace (Debian)..."
-    proot-distro install debian
+    echo "Novaris: preparing its separate ARM64 Linux userspace..."
+    proot-distro install --override-alias novaris debian
 fi
 
 echo "Novaris: starting the Novaris userspace..."
-proot-distro login debian --termux-home -- /bin/bash -lc '
+proot-distro login --termux-home novaris -- /bin/bash -lc '
 set -e
 if [ ! -e /var/lib/novaris/termux-userspace-ready ]; then
     export DEBIAN_FRONTEND=noninteractive
@@ -38,17 +38,14 @@ fi
 if [ ! -e /var/lib/novaris/firstboot-complete ]; then
     /usr/sbin/novaris-firstboot
 fi
-cat /etc/novaris/username
-' > "$NOVARIS_STATE_DIR/username.tmp"
-
-USERNAME="$(tail -n 1 "$NOVARIS_STATE_DIR/username.tmp" | tr -d '\r')"
-rm -f "$NOVARIS_STATE_DIR/username.tmp"
+'
+USERNAME="$(proot-distro login novaris -- /bin/cat /etc/novaris/username | tail -n 1 | tr -d '\r')"
 case "$USERNAME" in
     ""|*[!A-Za-z0-9._-]*) echo "Novaris: first-boot setup did not return a valid account." >&2; exit 1 ;;
 esac
-
 mkdir -p "$NOVARIS_STATE_DIR"
+printf '%s\n' "$USERNAME" > "$NOVARIS_STATE_DIR/username"
 printf '%s\n' terminal > "$NOVARIS_STATE_DIR/active-mode"
 echo
 echo "Novaris userspace is ready. Type 'sudo shutdown' to exit Novaris."
-exec proot-distro login debian --user "$USERNAME" -- /bin/bash --login
+exec proot-distro login --shared-tmp --user "$USERNAME" novaris -- /bin/bash --login

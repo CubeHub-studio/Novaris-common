@@ -1,0 +1,23 @@
+#!/data/data/com.termux/files/usr/bin/sh
+set -eu
+if [ "${1:-}" != "--" ]; then
+    echo "Usage: novaris-run-gui -- command [arguments...]" >&2
+    exit 2
+fi
+shift
+if [ "$#" -eq 0 ]; then
+    echo "novaris-run-gui: missing application command." >&2
+    exit 2
+fi
+if ! novaris-mode gui; then
+    echo "Novaris: cannot launch this graphical package; staying in command-line mode." >&2
+    exit 1
+fi
+command -v proot-distro >/dev/null 2>&1 || { echo "Novaris: proot-distro is unavailable." >&2; exit 1; }
+USERNAME="$(cat "$HOME/.novaris/username" 2>/dev/null || true)"
+if [ -z "$USERNAME" ]; then
+    USERNAME="$(proot-distro login novaris -- /bin/cat /etc/novaris/username 2>/dev/null || true)"
+    printf '%s\n' "$USERNAME" > "$HOME/.novaris/username"
+fi
+[ -n "$USERNAME" ] || { echo "Novaris: run 'novaris' once to complete first-time setup." >&2; exit 1; }
+exec proot-distro login --shared-tmp --user "$USERNAME" novaris -- /usr/bin/env DISPLAY=:1 "$@"
