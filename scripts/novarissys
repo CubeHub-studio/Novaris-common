@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 
 REPO="CubeHub-studio/Novaris-common"
-API_URL="https://api.github.com/repos/$REPO/releases/latest"
+API_URL="https://api.github.com/repos/$REPO/releases?per_page=1"
 CURRENT_VERSION_FILE="/etc/novaris/version"
 TMP_DIR=""
 cleanup() { [[ -n "$TMP_DIR" && -d "$TMP_DIR" ]] && rm -rf "$TMP_DIR"; }
@@ -20,7 +20,7 @@ if (( EUID != 0 )); then
   echo "Novaris: administrative access is required. Run: sudo novarissys update" >&2
   exit 1
 fi
-for tool in wget python3 sha256sum tar du df awk sort cp sync; do
+for tool in wget python3 sha256sum tar du df awk sort cp sync stat busybox; do
   command -v "$tool" >/dev/null 2>&1 || { echo "Novaris: required update tool is missing: $tool" >&2; exit 1; }
 done
 [[ -r "$CURRENT_VERSION_FILE" ]] || { echo "Novaris: installed version information is missing." >&2; exit 1; }
@@ -37,7 +37,11 @@ RELEASE_INFO="$TMP_DIR/release-info"
 if ! python3 - "$API_JSON" > "$RELEASE_INFO" <<'PY'
 import json, sys
 try:
-    data=json.load(open(sys.argv[1], encoding="utf-8"))
+    releases=json.load(open(sys.argv[1], encoding="utf-8"))
+    if not releases:
+        print("NONE")
+        sys.exit(0)
+    data=releases[0]
     assets={a["name"]:a for a in data.get("assets", [])}
     package=assets.get("novaris-update.tar.gz")
     checksum=assets.get("novaris-update.tar.gz.sha256")
@@ -56,6 +60,10 @@ then
   exit 1
 fi
 mapfile -t RELEASE_FIELDS < "$RELEASE_INFO"
+if [[ "${RELEASE_FIELDS[0]:-}" == NONE ]]; then
+  echo "Your system is up to date!"
+  exit 0
+fi
 NEW_VERSION="${RELEASE_FIELDS[0]:-}"
 PACKAGE_URL="${RELEASE_FIELDS[1]:-}"
 CHECKSUM_URL="${RELEASE_FIELDS[2]:-}"
@@ -114,7 +122,7 @@ read -r AVAILABLE_BYTES < <(df -B1 --output=avail / | tail -n 1 | tr -d ' ')
 STAGED_BYTES="$(du -sb "$TMP_DIR/stage/rootfs" "$TMP_DIR/stage/boot/novaris" | awk '{s+=$1} END {print s+0}')"
 OLD_BYTES="$(du -sb /usr /bin /sbin /lib /lib64 /opt /boot/novaris 2>/dev/null | awk '{s+=$1} END {print s+0}')"
 ARCHIVE_BYTES="$(stat -c '%s' "$TMP_DIR/novaris-update.tar.gz")"
-PROJECTED_BYTES=$((AVAILABLE_BYTES + ARCHIVE_BYTES + STAGED_BYTES - STAGED_BYTES + OLD_BYTES))
+PROJECTED_BYTES=$((AVAILABLE_BYTES + ARCHIVE_BYTES))
 if (( PROJECTED_BYTES < 0 )); then PROJECTED_BYTES=0; fi
 REMAINING_GB="$(awk -v bytes="$PROJECTED_BYTES" 'BEGIN {printf "%.1f", bytes/1000000000}')"
 printf '\nA new update is available, install and restart? (%s GB will be remaining after the update finishes) y = yes , n = no\n' "$REMAINING_GB"
