@@ -25,6 +25,8 @@ jobs:
           grep -Fq 'novaris-rootfs-aarch64.tar.gz' install.sh
           grep -Fq 'sha256sum -c' install.sh
           grep -Fq 'CONFIG_STATIC=y' .github/workflows/build-termux-rootfs.yml
+          grep -Fq '# CONFIG_TC is not set' .github/workflows/build-termux-rootfs.yml
+          grep -Fq 'etc/resolv.conf' .github/workflows/build-termux-rootfs.yml
           grep -Fq 'busybox-1.37.0' .github/workflows/build-termux-rootfs.yml
           ! grep -Fq 'proot-distro' termux/bin/novaris
           ! grep -Fq 'apt-get' termux/bin/novaris
