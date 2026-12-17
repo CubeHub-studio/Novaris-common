@@ -7,9 +7,13 @@ EFI_MODE=0
 log() { printf '\n[Novaris installer] %s\n' "$*"; }
 die() { echo "[Novaris installer] ERROR: $*" >&2; exit 1; }
 clear || true
-cat <<'BANNER'
-Novaris 1.0.0-alpha Setup
-========================
+VERSION_FILE="$ASSETS/version"
+[[ -s "$VERSION_FILE" ]] || die "Missing Novaris version metadata: $VERSION_FILE"
+NOVARIS_VERSION="$(tr -d '\r\n' < "$VERSION_FILE")"
+[[ -n "$NOVARIS_VERSION" ]] || die "Novaris version metadata is empty."
+cat <<BANNER
+Novaris $NOVARIS_VERSION Setup
+==============================
 This installer automatically partitions the selected disk,
 installs Novaris, and configures the GRUB bootloader.
 BANNER
@@ -19,7 +23,8 @@ done
 for tool in lsblk parted wipefs blockdev mkfs.ext4 tar grub-install busybox blkid partprobe udevadm; do
   command -v "$tool" >/dev/null || die "Required installer tool is missing: $tool"
 done
-mapfile -t DISKS < <(lsblk -dnpo NAME,TYPE | awk '$2 == "disk" {print $1}')
+mapfile -t DISKS <<< "$(lsblk -dnpo NAME,TYPE | awk '$2 == "disk" {print $1}')"
+[[ -n "${DISKS[0]:-}" ]] || DISKS=()
 (("${#DISKS[@]}" > 0)) || die "No installation disks detected."
 log "Detected installation disks:"
 for disk in "${DISKS[@]}"; do lsblk -dnpo NAME,SIZE,MODEL "$disk"; done
