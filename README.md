@@ -1,86 +1,69 @@
-# Novaris
+# Novaris for Termux
 
-**Novaris 1.0.0-alpha** is an experimental x86_64 Linux distribution. Its initial userspace is built from a minimal Debian Bookworm package base with Novaris-specific boot policy, setup, account conventions, and system tooling.
+Novaris for Termux is a Termux-native ARM64 edition. It runs as an ordinary userspace inside Termux and uses Android's existing kernel. It does not boot a Novaris kernel, replace Android, require root, or repartition the phone.
 
-## Boot and installation
+## Requirements
 
-The unified GitHub Actions workflow builds both a preinstalled Novaris ISO and a separate installer ISO. The installer deploys the persistent root filesystem, kernel, and initramfs, then configures GRUB for BIOS or UEFI.
+- Android with a current Termux release.
+- An ARM64 device (AArch64).
+- Internet access for the initial Git clone.
+- Optional: the Termux:X11 Android app and its Termux command package.
 
-The installer automatically partitions the selected disk only after the user confirms the destructive warning. **All data on the selected disk is erased.**
+## Install
 
-## First boot
-
-The first installed boot runs the Novaris first-time setup:
-
-1. Select United States (US/USA), Canada, or United Kingdom (UK) using the arrow keys.
-2. Create the mandatory first Administrator account.
-3. Set and confirm its password using hidden input.
-4. Save the selected locale and region, account database, password hashes, and setup-completion marker to the persistent root filesystem.
-
-The three regional locale choices are `en_US.UTF-8`, `en_CA.UTF-8`, and `en_GB.UTF-8`. Setup runs only once unless its completion marker is deliberately removed.
-
-## Accounts and terminal
-
-- At least one Administrator account is required.
-- Administrator accounts belong to the `sudo` group and can perform privileged operations.
-- Standard User accounts do not belong to the `sudo` group. They can use `su -` and authenticate with the root password, which is initialized to the first Administrator's password.
-- The terminal prompt follows `{account-name}@{account-type}-$`, with `Admin` or `User` as the account type.
-- Passwords are stored as system password hashes, not plaintext.
-
-## Boot modes
-
-GRUB provides three installed-system entries:
-
-- **Boot to Novaris:** terminal by default; packages may request graphical mode when a graphical stack is available.
-- **Boot to Novaris (force terminal mode, ignore graphical mode requests):** forces terminal mode.
-- **Boot to Novaris (Safe mode):** terminal-only and skips package startup hooks.
-
-GUI mode remains a boot-policy/API placeholder in this alpha. No display server, desktop, or SDDM is included yet.
-
-## Package startup
-
-Package installers must use `novaris-register-autostart` to request explicit permission before registering an after-boot hook. Safe mode does not run those hooks. The helper is a prototype consent mechanism, not yet a complete secure package manager.
-
-## Build artifacts
-
-Run **Build Novaris Images and Update Packages** from GitHub Actions, or push to `main`. One workflow produces four separately downloadable artifacts:
-
-- `novaris-preinstalled-iso-<commit>` — preinstalled Novaris ISO.
-- `novaris-installer-iso-<commit>` — automatic installer ISO.
-- `novaris-updater-archive-<commit>` — `novaris-update.tar.gz`.
-- `novaris-updater-checksum-<commit>` — `novaris-update.tar.gz.sha256`.
-
-The kernel source release is pinned by `NOVARIS_KERNEL_VERSION` (default: 6.12.50). The initial target is x86_64 with BIOS and UEFI boot support.
-
-## Repository layout
-
-- `scripts/build-iso.sh` — kernel, persistent root filesystem, initramfs, preinstalled ISO, and updater package build.
-- `scripts/init` — PID 1; mounts the installed root filesystem and starts the first-boot flow.
-- `scripts/novaris-firstboot` — regional selection and initial Administrator account creation.
-- `scripts/novaris-mode` — package-facing terminal/GUI mode API prototype.
-- `scripts/novaris-register-autostart` — explicit startup-consent helper.
-- `scripts/novarissys` — system update command.
-- `config/grub.cfg` — three-entry boot menu.
-- `installer/` — installer implementation and migrated files from the former `install` branch.
-
-The preinstalled ISO is assembled from a dedicated staging directory. The repository's `installer/` source directory is not copied into that ISO.
-
-## Administrative commands and updates
-
-The userspace includes `sudo`. The `sudo` group is authorized in `/etc/sudoers.d/novaris`; Novaris configures sudo to request the root password, which is initially set to the first Administrator account's password.
-
-Run the system updater with:
+In Termux:
 
 ```sh
-sudo novarissys update
+pkg update
+pkg install git
+git clone --branch termux-edition --single-branch https://github.com/CubeHub-studio/Novaris-common.git
+cd Novaris-common/termux
+sh install.sh
 ```
 
-The updater checks the newest published GitHub release in this repository. If no release exists, or the installed version is already current, it prints `Your system is up to date!`. If a newer version exists, it downloads and verifies the release package before showing the confirmation prompt with an estimated remaining-storage figure. Choosing `y` applies the update and restarts; choosing `n` cancels without changing installed system files.
+Then run:
 
-### Publishing a Novaris update
+```sh
+novaris
+```
 
-The build workflow produces the updater archive and checksum as separate artifacts. To publish an update, create a GitHub Release with a version tag newer than the installed version and attach both files with the exact names `novaris-update.tar.gz` and `novaris-update.tar.gz.sha256`. The updater checks the newest published release and requires both assets. Publishing releases remains a manual maintainer step.
+No paid service, subscription, or root access is required.
 
-## Termux edition
+## Display modes
 
-A separate ARM64 edition for Android is maintained on the [termux-edition branch](https://github.com/CubeHub-studio/Novaris-common/tree/termux-edition). It runs as a Termux userspace on Android's existing kernel and supports command-line mode by default, with optional Termux:X11 integration. See [termux/README.md](https://github.com/CubeHub-studio/Novaris-common/blob/termux-edition/termux/README.md) for installation and package integration.
+Novaris starts in command-line mode. Run:
+
+```sh
+novaris-mode status
+novaris-mode terminal
+novaris-mode gui
+```
+
+Graphical mode is available only when both the Termux:X11 Android package (com.termux.x11) and the termux-x11 command are detected. If either is missing, Novaris remains command-line-only and explains what is missing. Novaris does not silently install the X11 app.
+
+Packages should launch graphical applications through:
+
+```sh
+novaris-run-gui -- application [arguments...]
+```
+
+This requests graphical mode, sets DISPLAY=:1 for the application, and starts the Termux:X11 server if needed. After the X11 socket is ready, it prints exactly:
+
+```text
+Graphical mode has been started in Termux:X11.
+```
+
+Packages are responsible for installing their own GUI dependencies. KDE Plasma or another desktop environment is not bundled in this initial edition.
+
+## Commands
+
+- novaris — show the Novaris Termux welcome and status.
+- novaris-mode status — report graphical availability.
+- novaris-mode terminal — select command-line mode.
+- novaris-mode gui — start/check Termux:X11.
+- novaris-run-gui -- command ... — run a GUI application with DISPLAY=:1.
+- novaris-uninstall — remove Novaris Termux files and launchers.
+
+## Architecture
+
+This is an ARM64 Termux userspace, not the existing x86_64 ISO adapted to run directly. It uses Termux-provided utilities and Android's kernel. Linux features requiring a conventional Linux boot environment, kernel modules, systemd, or root privileges are not provided by this edition.

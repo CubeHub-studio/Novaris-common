@@ -1,15 +1,54 @@
 #!/data/data/com.termux/files/usr/bin/sh
 set -eu
 . "${PREFIX:-/data/data/com.termux/files/usr}/opt/novaris-termux/lib/common.sh"
-VERSION="$(cat "$NOVARIS_STATE_DIR/version" 2>/dev/null || echo "1.0.0-termux")"
-ACTIVE="$(cat "$NOVARIS_STATE_DIR/active-mode" 2>/dev/null || echo "terminal")"
-echo "Novaris $VERSION (Termux edition)"
-echo "Architecture: $(uname -m)"
-echo "Environment: Termux / Android"
-echo "Active mode: $ACTIVE"
-if novaris_x11_available; then
-    echo "Graphical mode: available (Termux:X11 detected)"
-else
-    echo "Graphical mode: unavailable (command-line only)"
+
+command -v proot-distro >/dev/null 2>&1 || {
+    echo "Novaris: proot-distro is missing. Run: pkg install proot-distro" >&2
+    exit 1
+}
+ROOTFS="$PREFIX/var/lib/proot-distro/installed-rootfs/debian"
+PAYLOAD="$HOME/.novaris/payload"
+mkdir -p "$PAYLOAD"
+cp "$NOVARIS_INSTALL_DIR/lib/novaris-firstboot" "$PAYLOAD/novaris-firstboot"
+cp "$NOVARIS_INSTALL_DIR/lib/novaris-profile.sh" "$PAYLOAD/novaris-profile.sh"
+chmod 700 "$PAYLOAD/novaris-firstboot"
+chmod 600 "$PAYLOAD/novaris-profile.sh"
+
+if [ ! -d "$ROOTFS" ]; then
+    echo "Novaris: preparing its ARM64 Linux userspace (Debian)..."
+    proot-distro install debian
 fi
-echo "Use 'novaris-mode status' to inspect modes."
+
+echo "Novaris: starting the Novaris userspace..."
+proot-distro login debian --termux-home -- /bin/bash -lc '
+set -e
+if [ ! -e /var/lib/novaris/termux-userspace-ready ]; then
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get update
+    apt-get install -y bash coreutils passwd sudo locales ncurses-bin grep sed util-linux
+    mkdir -p /etc/novaris /var/lib/novaris /etc/profile.d
+    install -m 0755 /root/.novaris/payload/novaris-firstboot /usr/sbin/novaris-firstboot
+    install -m 0644 /root/.novaris/payload/novaris-profile.sh /etc/profile.d/novaris-prompt.sh
+    printf "%s\n" "1.0.0-alpha-termux" > /etc/novaris/version
+    printf "%s\n" "terminal" > /etc/novaris/default-mode
+    printf "Defaults rootpw\n%%sudo ALL=(ALL:ALL) ALL\n" > /etc/sudoers.d/novaris
+    chmod 0440 /etc/sudoers.d/novaris
+    touch /var/lib/novaris/termux-userspace-ready
+fi
+if [ ! -e /var/lib/novaris/firstboot-complete ]; then
+    /usr/sbin/novaris-firstboot
+fi
+cat /etc/novaris/username
+' > "$NOVARIS_STATE_DIR/username.tmp"
+
+USERNAME="$(tail -n 1 "$NOVARIS_STATE_DIR/username.tmp" | tr -d '\r')"
+rm -f "$NOVARIS_STATE_DIR/username.tmp"
+case "$USERNAME" in
+    ""|*[!A-Za-z0-9._-]*) echo "Novaris: first-boot setup did not return a valid account." >&2; exit 1 ;;
+esac
+
+mkdir -p "$NOVARIS_STATE_DIR"
+printf '%s\n' terminal > "$NOVARIS_STATE_DIR/active-mode"
+echo
+echo "Novaris userspace is ready. Type 'sudo shutdown' to exit Novaris."
+exec proot-distro login debian --user "$USERNAME" -- /bin/bash --login

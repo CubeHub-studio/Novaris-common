@@ -3,8 +3,6 @@ set -Eeuo pipefail
 MARKER=/var/lib/novaris/firstboot-complete
 mkdir -p /var/lib/novaris /etc/novaris
 [[ -e "$MARKER" ]] && exit 0
-exec </dev/console >/dev/console 2>&1
-export TERM=linux
 
 regions=("United States (US/USA)" "Canada" "United Kingdom (UK)")
 locales=("en_US.UTF-8" "en_CA.UTF-8" "en_GB.UTF-8")
@@ -67,6 +65,7 @@ locale-gen "$REGION_LOCALE" >/dev/null
 printf 'LANG=%s\n' "$REGION_LOCALE" > /etc/default/locale
 printf '%s\n' "$REGION_NAME" > /etc/novaris/region
 printf '%s\n' "$REGION_LOCALE" > /etc/novaris/locale
+printf '%s\n' "$USERNAME" > /etc/novaris/username
 touch "$MARKER"
 chmod 0600 "$MARKER"
 clear
