@@ -103,9 +103,12 @@ allowed_directories={"rootfs", "rootfs/etc", "boot", "boot/novaris"}
 try:
     with tarfile.open(sys.argv[1], "r:gz") as archive:
         members=archive.getmembers()
-        symlinks={m.name.lstrip("./") for m in members if m.issym()}
+        def clean_name(raw):
+            while raw.startswith("./"):
+                raw=raw[2:]
+            return raw
         for member in members:
-            name=member.name.lstrip("./")
+            name=clean_name(member.name)
             if not name or name == ".":
                 continue
             if name.startswith("/") or ".." in name.split("/"):
@@ -114,7 +117,7 @@ try:
                 continue
             if not any(name == root or name.startswith(root + "/") for root in allowed_roots):
                 raise ValueError(f"unexpected path: {name}")
-            if member.issym() and any(other.name.lstrip("./").startswith(name + "/") for other in members if other is not member):
+            if member.issym() and any(clean_name(other.name).startswith(name + "/") for other in members if other is not member):
                 raise ValueError(f"archive contains children beneath {name}")
             if not (member.isfile() or member.isdir() or member.issym()):
                 raise ValueError(f"unsupported archive entry: {name}")
