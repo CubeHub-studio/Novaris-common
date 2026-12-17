@@ -103,7 +103,7 @@ sudo sh -c "cd '$BOOTSTRAP' && find . -print0 | cpio --null -o --format=newc 2>/
 log "Creating the Novaris release update package"
 UPDATE_ROOT="$WORK_DIR/update-payload"
 sudo rm -rf "$UPDATE_ROOT"
-sudo mkdir -p "$UPDATE_ROOT/rootfs" "$UPDATE_ROOT/boot/novaris" "$UPDATE_ROOT/rootfs/etc"
+sudo mkdir -p "$UPDATE_ROOT/rootfs/etc/novaris" "$UPDATE_ROOT/boot/novaris"
 for path in usr bin sbin lib lib64 opt; do
   if [[ -e "$ROOTFS/$path" || -L "$ROOTFS/$path" ]]; then
     sudo cp -a "$ROOTFS/$path" "$UPDATE_ROOT/rootfs/"
