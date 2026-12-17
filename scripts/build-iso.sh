@@ -91,7 +91,7 @@ while IFS= read -r library; do
   [[ "$library" == /* && -f "$ROOTFS$library" ]] || continue
   sudo mkdir -p "$BOOTSTRAP$(dirname "$library")"
   sudo cp -L "$ROOTFS$library" "$BOOTSTRAP$library"
-done < <(printf '%s\\n' "$LDD_OUTPUT" | awk '{ for (i = 1; i <= NF; i++) if ($i ~ /^\\//) print $i }' | sort -u)
+done < <(printf '%s\n' "$LDD_OUTPUT" | awk '{ for (i = 1; i <= NF; i++) if ($i ~ /^\//) print $i }' | sort -u)
 
 for applet in sh mount umount switch_root cat sleep mkdir clear; do
   [[ -x "$BOOTSTRAP/bin/$applet" ]] || fail "BusyBox initramfs is missing the required '$applet' applet."
