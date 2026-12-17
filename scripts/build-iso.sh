@@ -43,6 +43,7 @@ sudo mkdir -p "$ROOTFS" "$ISO_ROOT/boot/grub"
 sudo debootstrap --variant=minbase --include=bash,coreutils,util-linux,passwd,login,sudo,locales,ca-certificates,procps,iproute2,ncurses-bin,less,nano,tar,gzip,findutils,grep,sed,gawk,wget,python3,busybox-static,isc-dhcp-client bookworm "$ROOTFS" http://deb.debian.org/debian
 sudo chroot "$ROOTFS" /bin/bash -c 'getent group sudo >/dev/null || groupadd sudo; command -v useradd >/dev/null; command -v chpasswd >/dev/null; command -v switch_root >/dev/null; command -v agetty >/dev/null; command -v locale-gen >/dev/null; command -v sudo >/dev/null; command -v visudo >/dev/null; command -v dhclient >/dev/null; command -v ip >/dev/null; command -v python3 >/dev/null'
 sudo mkdir -p "$ROOTFS"/{etc/novaris,etc/novaris/autostart.d,etc/novaris/essential.d,etc/profile.d,var/lib/novaris,boot,run,tmp}
+printf '%s\\n' '1.0.0-alpha' | sudo tee "$ROOTFS/etc/novaris/version" >/dev/null
 sudo install -m 0755 "$ROOT_DIR/scripts/init" "$ROOTFS/init"
 sudo install -m 0755 "$ROOT_DIR/scripts/novaris-firstboot" "$ROOTFS/usr/sbin/novaris-firstboot"
 sudo install -m 0755 "$ROOT_DIR/scripts/novaris-mode" "$ROOTFS/usr/bin/novaris-mode"
@@ -84,11 +85,13 @@ sudo chroot "$BOOTSTRAP" /bin/busybox --install -s /bin
 BLKID_BIN="$(sudo chroot "$ROOTFS" /bin/sh -c 'command -v blkid')"
 [[ -n "$BLKID_BIN" ]] || fail "The persistent root filesystem is missing util-linux blkid."
 sudo cp -L "$ROOTFS$BLKID_BIN" "$BOOTSTRAP/bin/blkid"
+# Resolve dependencies inside the Debian rootfs, not against the Ubuntu runner.
+LDD_OUTPUT="$(sudo chroot "$ROOTFS" ldd "$BLKID_BIN")" || fail "Could not resolve blkid shared-library dependencies."
 while IFS= read -r library; do
-  [[ -f "$library" ]] || continue
+  [[ "$library" == /* && -f "$ROOTFS$library" ]] || continue
   sudo mkdir -p "$BOOTSTRAP$(dirname "$library")"
-  sudo cp -L "$library" "$BOOTSTRAP$library"
-done < <(ldd "$ROOTFS$BLKID_BIN" | awk '{ for (i = 1; i <= NF; i++) if ($i ~ /^\\//) print $i }' | sort -u)
+  sudo cp -L "$ROOTFS$library" "$BOOTSTRAP$library"
+done < <(printf '%s\\n' "$LDD_OUTPUT" | awk '{ for (i = 1; i <= NF; i++) if ($i ~ /^\\//) print $i }' | sort -u)
 
 for applet in sh mount umount switch_root cat sleep mkdir clear; do
   [[ -x "$BOOTSTRAP/bin/$applet" ]] || fail "BusyBox initramfs is missing the required '$applet' applet."
@@ -107,13 +110,14 @@ for path in usr bin sbin lib lib64 opt; do
   fi
 done
 sudo install -m 0644 "$ROOTFS/etc/os-release" "$UPDATE_ROOT/rootfs/etc/os-release"
+sudo install -m 0644 "$ROOTFS/etc/novaris/version" "$UPDATE_ROOT/rootfs/etc/novaris/version"
 sudo install -m 0644 "$KERNEL_IMAGE" "$UPDATE_ROOT/boot/novaris/vmlinuz"
 sudo install -m 0644 "$WORK_DIR/novaris-initramfs.cpio.gz" "$UPDATE_ROOT/boot/novaris/initramfs.cpio.gz"
 sudo tar -C "$UPDATE_ROOT" -czf "$WORK_DIR/novaris-update.tar.gz" rootfs boot
 (cd "$WORK_DIR" && sudo sha256sum novaris-update.tar.gz | sudo tee novaris-update.tar.gz.sha256 >/dev/null)
-cp "$KERNEL_IMAGE" "$ISO_ROOT/boot/vmlinuz"
-cp "$WORK_DIR/novaris-initramfs.cpio.gz" "$ISO_ROOT/boot/initramfs.cpio.gz"
-cp "$ROOT_DIR/config/grub.cfg" "$ISO_ROOT/boot/grub/grub.cfg"
+sudo install -m 0644 "$KERNEL_IMAGE" "$ISO_ROOT/boot/vmlinuz"
+sudo install -m 0644 "$WORK_DIR/novaris-initramfs.cpio.gz" "$ISO_ROOT/boot/initramfs.cpio.gz"
+sudo install -m 0644 "$ROOT_DIR/config/grub.cfg" "$ISO_ROOT/boot/grub/grub.cfg"
 grub-mkrescue -o "$OUT_DIR/Novaris-1.0.0-alpha-x86_64.iso" "$ISO_ROOT" >/dev/null
 log "Kernel: $KERNEL_IMAGE"
 log "Persistent rootfs: $WORK_DIR/novaris-rootfs.tar.gz"

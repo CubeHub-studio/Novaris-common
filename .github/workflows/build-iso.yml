@@ -61,7 +61,9 @@ jobs:
           (cd "$NOVARIS_WORK_DIR" && sha256sum --check novaris-update.tar.gz.sha256)
           tar -tzf "$NOVARIS_WORK_DIR/novaris-rootfs.tar.gz" | grep -qx './usr/bin/novarissys'
           tar -tzf "$NOVARIS_WORK_DIR/novaris-rootfs.tar.gz" | grep -qx './etc/sudoers.d/novaris'
+          tar -tzf "$NOVARIS_WORK_DIR/novaris-rootfs.tar.gz" | grep -qx './etc/novaris/version'
           tar -tzf "$NOVARIS_WORK_DIR/novaris-update.tar.gz" | grep -qx 'rootfs/usr/bin/novarissys'
+          tar -tzf "$NOVARIS_WORK_DIR/novaris-update.tar.gz" | grep -qx 'rootfs/etc/novaris/version'
           tar -tzf "$NOVARIS_WORK_DIR/novaris-update.tar.gz" | grep -qx 'boot/novaris/vmlinuz'
           tar -tzf "$NOVARIS_WORK_DIR/novaris-update.tar.gz" | grep -qx 'boot/novaris/initramfs.cpio.gz'
 
