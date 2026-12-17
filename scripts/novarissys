@@ -109,6 +109,8 @@ try:
         member_names=sorted({clean_name(m.name) for m in members})
         for member in members:
             name=clean_name(member.name)
+            if member.isdir():
+                name=name.rstrip("/")
             if not name or name == ".":
                 continue
             if name.startswith("/") or ".." in name.split("/"):
