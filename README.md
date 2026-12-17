@@ -7,6 +7,7 @@ Novaris for Termux is a Termux-native ARM64 edition. It runs as an ordinary user
 - Android with a current Termux release.
 - An ARM64 device (AArch64).
 - Internet access for the initial Git clone.
+- Git for updates.
 - Optional: the Termux:X11 Android app and its Termux command package.
 
 ## Install
@@ -17,7 +18,7 @@ In Termux:
 pkg update
 pkg install git
 git clone --branch termux-edition --single-branch https://github.com/CubeHub-studio/Novaris-common.git
-cd Novaris-common/termux
+cd Novaris-common
 sh install.sh
 ```
 
@@ -28,6 +29,16 @@ novaris
 ```
 
 No paid service, subscription, or root access is required.
+
+## Update
+
+After installation, run:
+
+```sh
+novaris-update
+```
+
+The updater fast-forwards the local `termux-edition` checkout and reinstalls the updated launchers and support files. It requires the original repository checkout to remain on the device.
 
 ## Display modes
 
@@ -57,12 +68,13 @@ Packages are responsible for installing their own GUI dependencies. KDE Plasma o
 
 ## Commands
 
-- novaris — show the Novaris Termux welcome and status.
-- novaris-mode status — report graphical availability.
-- novaris-mode terminal — select command-line mode.
-- novaris-mode gui — start/check Termux:X11.
-- novaris-run-gui -- command ... — run a GUI application with DISPLAY=:1.
-- novaris-uninstall — remove Novaris Termux files and launchers.
+- `novaris` — start the Novaris Termux userspace.
+- `novaris-mode status` — report graphical availability.
+- `novaris-mode terminal` — select command-line mode.
+- `novaris-mode gui` — start/check Termux:X11.
+- `novaris-run-gui -- command ...` — run a GUI application with DISPLAY=:1.
+- `novaris-update` — update the checkout and reinstall Novaris.
+- `novaris-uninstall` — remove Novaris launchers, installed files, its dedicated Debian userspace, and Novaris state. It asks for confirmation first.
 
 ## Architecture
 
