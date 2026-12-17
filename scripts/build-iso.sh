@@ -13,8 +13,12 @@ fail() { echo "[Novaris build] ERROR: $*" >&2; exit 1; }
 [[ "$(uname -m)" == x86_64 ]] || fail "Requires an x86_64 Linux build host."
 command -v apt-get >/dev/null || fail "Requires Ubuntu/Debian build tools."
 mkdir -p "$WORK_DIR" "$OUT_DIR"
-bash -n "$ROOT_DIR/scripts/build-iso.sh" "$ROOT_DIR/scripts/novaris-firstboot" "$ROOT_DIR/scripts/novarissys"
-sh -n "$ROOT_DIR/scripts/init" "$ROOT_DIR/scripts/novaris-mode" "$ROOT_DIR/scripts/novaris-register-autostart"
+bash -n "$ROOT_DIR/scripts/build-iso.sh"
+bash -n "$ROOT_DIR/scripts/novaris-firstboot"
+bash -n "$ROOT_DIR/scripts/novarissys"
+sh -n "$ROOT_DIR/scripts/init"
+sh -n "$ROOT_DIR/scripts/novaris-mode"
+sh -n "$ROOT_DIR/scripts/novaris-register-autostart"
 sudo apt-get update
 sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends build-essential bc bison flex libssl-dev libelf-dev libncurses-dev dwarves cpio xorriso grub-pc-bin grub-efi-amd64-bin mtools dosfstools debootstrap busybox-static wget ca-certificates xz-utils
 log "Downloading Linux kernel $KERNEL_VERSION"
