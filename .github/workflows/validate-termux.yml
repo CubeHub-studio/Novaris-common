@@ -23,7 +23,7 @@ jobs:
           bash -n termux/lib/novaris-profile.sh
       - name: Verify important behavior is present
         run: |
-          grep -Fq 'sudo ALL=(ALL:ALL) ALL' /dev/null && exit 1 || true
+          grep -Fq '%sudo ALL=(ALL:ALL) ALL' termux/bin/novaris
           grep -Fq 'sudo shutdown' termux/bin/novaris
           grep -Fq 'sudo reboot' termux/bin/novaris
           grep -Fq 'exec /bin/bash --login' termux/lib/novaris-profile.sh
