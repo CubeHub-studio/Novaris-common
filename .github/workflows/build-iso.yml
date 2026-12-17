@@ -92,6 +92,15 @@ jobs:
             sha256sum "$image"
           done
 
+      - name: Verify Novaris update package
+        run: |
+          test -s .build/novaris-update.tar.gz
+          test -s .build/novaris-update.tar.gz.sha256
+          (cd .build && sha256sum --check novaris-update.tar.gz.sha256)
+          tar -tzf .build/novaris-update.tar.gz | grep -qx 'rootfs/usr/bin/novarissys'
+          tar -tzf .build/novaris-update.tar.gz | grep -qx 'boot/novaris/vmlinuz'
+          tar -tzf .build/novaris-update.tar.gz | grep -qx 'boot/novaris/initramfs.cpio.gz'
+
       - name: Upload Novaris ISO
         uses: actions/upload-artifact@v4
         with:
