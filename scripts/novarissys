@@ -77,7 +77,6 @@ fi
 NEW_VERSION="${RELEASE_FIELDS[0]:-}"
 PACKAGE_URL="${RELEASE_FIELDS[1]:-}"
 CHECKSUM_URL="${RELEASE_FIELDS[2]:-}"
-PUBLISHED_SIZE="${RELEASE_FIELDS[3]:-0}"
 [[ -n "$NEW_VERSION" && -n "$PACKAGE_URL" && -n "$CHECKSUM_URL" ]] || { echo "Novaris: release metadata is incomplete." >&2; exit 1; }
 
 if [[ "$NEW_VERSION" == "$CURRENT_VERSION" ]] || ! printf '%s\n%s\n' "$CURRENT_VERSION" "$NEW_VERSION" | sort -V -C; then
@@ -96,7 +95,7 @@ wget -q --timeout=30 --tries=2 -O "$TMP_DIR/novaris-update.tar.gz.sha256" "$CHEC
 
 # Restrict update archives to OS-owned directories and the two boot payload files.
 python3 - "$TMP_DIR/novaris-update.tar.gz" <<'PY'
-import sys, tarfile, posixpath
+import sys, tarfile, posixpath, bisect
 allowed_roots=("rootfs/usr", "rootfs/bin", "rootfs/sbin", "rootfs/lib", "rootfs/lib64", "rootfs/opt", "rootfs/etc/os-release",
                "boot/novaris/vmlinuz", "boot/novaris/initramfs.cpio.gz")
 allowed_directories={"rootfs", "rootfs/etc", "boot", "boot/novaris"}
@@ -107,6 +106,7 @@ try:
             while raw.startswith("./"):
                 raw=raw[2:]
             return raw
+        member_names=sorted({clean_name(m.name) for m in members})
         for member in members:
             name=clean_name(member.name)
             if not name or name == ".":
@@ -117,8 +117,10 @@ try:
                 continue
             if not any(name == root or name.startswith(root + "/") for root in allowed_roots):
                 raise ValueError(f"unexpected path: {name}")
-            if member.issym() and any(clean_name(other.name).startswith(name + "/") for other in members if other is not member):
-                raise ValueError(f"archive contains children beneath {name}")
+            if member.issym():
+                child_index=bisect.bisect_left(member_names, name + "/")
+                if child_index < len(member_names) and member_names[child_index].startswith(name + "/"):
+                    raise ValueError(f"archive contains children beneath {name}")
             if not (member.isfile() or member.isdir() or member.issym()):
                 raise ValueError(f"unsupported archive entry: {name}")
             if member.issym():
@@ -143,7 +145,6 @@ tar -xzf "$TMP_DIR/novaris-update.tar.gz" -C "$TMP_DIR/stage"
 # and replacement of the currently installed OS-owned trees.
 read -r AVAILABLE_BYTES < <(df -B1 --output=avail / | tail -n 1 | tr -d ' ')
 STAGED_BYTES="$(du -sb "$TMP_DIR/stage/rootfs" "$TMP_DIR/stage/boot/novaris" | awk '{s+=$1} END {print s+0}')"
-OLD_BYTES="$(du -sb /usr /bin /sbin /lib /lib64 /opt /boot/novaris 2>/dev/null | awk '{s+=$1} END {print s+0}')"
 ARCHIVE_BYTES="$(stat -c '%s' "$TMP_DIR/novaris-update.tar.gz")"
 PROJECTED_BYTES=$((AVAILABLE_BYTES + ARCHIVE_BYTES))
 if (( PROJECTED_BYTES < 0 )); then PROJECTED_BYTES=0; fi
