@@ -1,0 +1,131 @@
+#!/bin/bash
+set -Eeuo pipefail
+MOUNTPOINT=/mnt/novaris
+ASSETS=/opt/novaris-assets
+EFI_MODE=0
+[[ -d /sys/firmware/efi ]] && EFI_MODE=1
+log() { printf '\n[Novaris installer] %s\n' "$*"; }
+die() { echo "[Novaris installer] ERROR: $*" >&2; exit 1; }
+clear || true
+cat <<'BANNER'
+Novaris 1.0.0-alpha Setup
+========================
+This installer automatically partitions the selected disk,
+installs Novaris, and configures the GRUB bootloader.
+BANNER
+for file in "$ASSETS/vmlinuz" "$ASSETS/initramfs.cpio.gz" "$ASSETS/novaris-rootfs.tar.gz"; do
+  [[ -s "$file" ]] || die "Missing required asset: $file"
+done
+for tool in lsblk parted wipefs blockdev mkfs.ext4 tar grub-install busybox blkid partprobe udevadm; do
+  command -v "$tool" >/dev/null || die "Required installer tool is missing: $tool"
+done
+mapfile -t DISKS < <(lsblk -dnpo NAME,TYPE | awk '$2 == "disk" {print $1}')
+(("${#DISKS[@]}" > 0)) || die "No installation disks detected."
+log "Detected installation disks:"
+for disk in "${DISKS[@]}"; do lsblk -dnpo NAME,SIZE,MODEL "$disk"; done
+if (("${#DISKS[@]}" == 1)); then
+  DISK="${DISKS[0]}"
+else
+  echo "Select the disk to erase and install Novaris onto:"
+  select DISK in "${DISKS[@]}"; do
+    [[ -n "${DISK:-}" ]] && break
+    echo "Select a valid disk number."
+  done
+fi
+[[ -b "$DISK" ]] || die "Selected disk is unavailable."
+[[ "$(lsblk -dnro TYPE "$DISK")" == disk ]] || die "Target must be a whole disk."
+(( $(blockdev --getsize64 "$DISK") >= 4294967296 )) || die "Disk must be at least 4 GiB."
+echo
+echo "WARNING! Any existing data on the system will be ERASED during the Novaris setup! y = continue, n = cancel and power off"
+while true; do
+  printf '> '
+  IFS= read -r answer || answer=n
+  case "$answer" in
+    y|Y) break ;;
+    n|N) log "Installation cancelled. Powering off."; sync; busybox poweroff -f; exit 0 ;;
+    *) echo "Please enter y or n." ;;
+  esac
+done
+log "Partitioning $DISK. No disk changes occurred before confirmation."
+wipefs --all --force "$DISK"
+parted --script "$DISK" mklabel gpt
+if (( EFI_MODE )); then
+  parted --script "$DISK" mkpart ESP fat32 1MiB 513MiB
+  parted --script "$DISK" set 1 esp on
+  parted --script "$DISK" mkpart NOVARIS ext4 513MiB 100%
+else
+  parted --script "$DISK" mkpart BIOSBOOT 1MiB 3MiB
+  parted --script "$DISK" set 1 bios_grub on
+  parted --script "$DISK" mkpart NOVARIS ext4 3MiB 100%
+fi
+partprobe "$DISK" || true
+udevadm settle || true
+sleep 2
+case "$DISK" in *[0-9]) ROOT_PART="${DISK}p2"; ESP_PART="${DISK}p1" ;; *) ROOT_PART="${DISK}2"; ESP_PART="${DISK}1" ;; esac
+[[ -b "$ROOT_PART" ]] || die "Root partition was not detected: $ROOT_PART"
+if (( EFI_MODE )); then
+  [[ -b "$ESP_PART" ]] || die "EFI partition was not detected: $ESP_PART"
+  mkfs.fat -F 32 -n NOVARIS_EFI "$ESP_PART"
+fi
+mkfs.ext4 -F -L NOVARIS "$ROOT_PART"
+mkdir -p "$MOUNTPOINT"
+mount "$ROOT_PART" "$MOUNTPOINT"
+mkdir -p "$MOUNTPOINT/boot/novaris"
+if (( EFI_MODE )); then
+  mkdir -p "$MOUNTPOINT/boot/efi"
+  mount "$ESP_PART" "$MOUNTPOINT/boot/efi"
+fi
+log "Installing persistent Novaris root filesystem."
+tar --numeric-owner -xzf "$ASSETS/novaris-rootfs.tar.gz" -C "$MOUNTPOINT"
+install -m 0644 "$ASSETS/vmlinuz" "$MOUNTPOINT/boot/novaris/vmlinuz"
+install -m 0644 "$ASSETS/initramfs.cpio.gz" "$MOUNTPOINT/boot/novaris/initramfs.cpio.gz"
+ROOT_UUID="$(blkid -s UUID -o value "$ROOT_PART")"
+cat > "$MOUNTPOINT/etc/fstab" <<FSTAB
+UUID=$ROOT_UUID / ext4 defaults 0 1
+FSTAB
+if (( EFI_MODE )); then
+  ESP_UUID="$(blkid -s UUID -o value "$ESP_PART")"
+  printf 'UUID=%s /boot/efi vfat umask=0077 0 1\n' "$ESP_UUID" >> "$MOUNTPOINT/etc/fstab"
+fi
+mkdir -p "$MOUNTPOINT/boot/grub"
+cat > "$MOUNTPOINT/boot/grub/grub.cfg" <<GRUB
+set timeout=8
+set default=0
+search --no-floppy --fs-uuid --set=root $ROOT_UUID
+menuentry "Boot to Novaris" {
+    linux /boot/novaris/vmlinuz root=UUID=$ROOT_UUID rootfstype=ext4 rw novaris.installed=1
+    initrd /boot/novaris/initramfs.cpio.gz
+}
+menuentry "Boot to Novaris (force terminal mode, ignore graphical mode requests)" {
+    linux /boot/novaris/vmlinuz root=UUID=$ROOT_UUID rootfstype=ext4 rw novaris.installed=1 novaris.mode=terminal novaris.force_terminal=1
+    initrd /boot/novaris/initramfs.cpio.gz
+}
+menuentry "Boot to Novaris (Safe mode)" {
+    linux /boot/novaris/vmlinuz root=UUID=$ROOT_UUID rootfstype=ext4 rw novaris.installed=1 novaris.mode=terminal novaris.safe=1 novaris.force_terminal=1
+    initrd /boot/novaris/initramfs.cpio.gz
+}
+GRUB
+log "Installing GRUB."
+if (( EFI_MODE )); then
+  grub-install --target=x86_64-efi --efi-directory="$MOUNTPOINT/boot/efi" --boot-directory="$MOUNTPOINT/boot" --bootloader-id=Novaris --no-nvram --removable --recheck
+else
+  grub-install --target=i386-pc --boot-directory="$MOUNTPOINT/boot" "$DISK"
+fi
+sync
+if (( EFI_MODE )); then umount "$MOUNTPOINT/boot/efi"; fi
+umount "$MOUNTPOINT"
+log "Novaris installed successfully on $DISK."
+cat <<'READY'
+
+Novaris is ready, however, we cannot do everthing for you.
+
+Please write down and then follow these steps:
+
+1. Shut down the system.
+2. Eject the Novaris installer.
+3. Boot up the system again.
+
+READY
+read -r -p "Press Enter to shut down the system. " _
+sync
+busybox poweroff -f

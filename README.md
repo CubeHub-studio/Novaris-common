@@ -1,10 +1,10 @@
 # Novaris
 
-**Novaris 1.0.0-alpha** is an experimental x86_64 Linux distribution project. It uses a minimal Debian Bookworm package base for its initial userspace while providing Novaris-specific boot policy, setup, account conventions, and system tooling.
+**Novaris 1.0.0-alpha** is an experimental x86_64 Linux distribution. Its initial userspace is built from a minimal Debian Bookworm package base with Novaris-specific boot policy, setup, account conventions, and system tooling.
 
 ## Boot and installation
 
-The installer is built from the `install` branch. It deploys a persistent ext4 root filesystem built from `main`, installs the Linux kernel and bootstrap initramfs, and configures GRUB for BIOS or UEFI.
+The unified GitHub Actions workflow builds both a preinstalled Novaris ISO and a separate installer ISO. The installer deploys the persistent root filesystem, kernel, and initramfs, then configures GRUB for BIOS or UEFI.
 
 The installer automatically partitions the selected disk only after the user confirms the destructive warning. **All data on the selected disk is erased.**
 
@@ -41,24 +41,33 @@ GUI mode remains a boot-policy/API placeholder in this alpha. No display server,
 
 Package installers must use `novaris-register-autostart` to request explicit permission before registering an after-boot hook. Safe mode does not run those hooks. The helper is a prototype consent mechanism, not yet a complete secure package manager.
 
-## Build
+## Build artifacts
 
-GitHub Actions builds the base kernel, persistent root filesystem, initramfs, and live ISO with `scripts/build-iso.sh`. The installer workflow on the `install` branch separately assembles the installer ISO using those assets.
+Run **Build Novaris Images and Update Packages** from GitHub Actions, or push to `main`. One workflow produces four separately downloadable artifacts:
+
+- `novaris-preinstalled-iso-<commit>` — preinstalled Novaris ISO.
+- `novaris-installer-iso-<commit>` — automatic installer ISO.
+- `novaris-updater-archive-<commit>` — `novaris-update.tar.gz`.
+- `novaris-updater-checksum-<commit>` — `novaris-update.tar.gz.sha256`.
 
 The kernel source release is pinned by `NOVARIS_KERNEL_VERSION` (default: 6.12.50). The initial target is x86_64 with BIOS and UEFI boot support.
 
 ## Repository layout
 
-- `scripts/build-iso.sh` — kernel, persistent root filesystem, initramfs, and live ISO build.
+- `scripts/build-iso.sh` — kernel, persistent root filesystem, initramfs, preinstalled ISO, and updater package build.
 - `scripts/init` — PID 1; mounts the installed root filesystem and starts the first-boot flow.
 - `scripts/novaris-firstboot` — regional selection and initial Administrator account creation.
 - `scripts/novaris-mode` — package-facing terminal/GUI mode API prototype.
 - `scripts/novaris-register-autostart` — explicit startup-consent helper.
+- `scripts/novarissys` — system update command.
 - `config/grub.cfg` — three-entry boot menu.
+- `installer/` — installer implementation and migrated files from the former `install` branch.
+
+The preinstalled ISO is assembled from a dedicated staging directory. The repository's `installer/` source directory is not copied into that ISO.
 
 ## Administrative commands and updates
 
-The Debian-based userspace includes the `sudo` command. The `sudo` group is explicitly authorized in `/etc/sudoers.d/novaris`; Novaris configures sudo to request the root password, which is initially set to the first Administrator account's password.
+The userspace includes `sudo`. The `sudo` group is authorized in `/etc/sudoers.d/novaris`; Novaris configures sudo to request the root password, which is initially set to the first Administrator account's password.
 
 Run the system updater with:
 
@@ -70,9 +79,4 @@ The updater checks the newest published GitHub release in this repository. If no
 
 ### Publishing a Novaris update
 
-The main-branch GitHub Actions build produces an artifact named `novaris-update-package-<commit>` containing:
-
-- `novaris-update.tar.gz`
-- `novaris-update.tar.gz.sha256`
-
-To publish an update, create a GitHub Release with a version tag newer than the installed version and attach both files with those exact names. The updater checks the newest published release and requires both assets. Creating a GitHub Release and attaching the assets is currently a manual maintainer step; builds do not publish releases automatically.
+The build workflow produces the updater archive and checksum as separate artifacts. To publish an update, create a GitHub Release with a version tag newer than the installed version and attach both files with the exact names `novaris-update.tar.gz` and `novaris-update.tar.gz.sha256`. The updater checks the newest published release and requires both assets. Publishing releases remains a manual maintainer step.
