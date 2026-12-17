@@ -55,3 +55,24 @@ The kernel source release is pinned by `NOVARIS_KERNEL_VERSION` (default: 6.12.5
 - `scripts/novaris-mode` — package-facing terminal/GUI mode API prototype.
 - `scripts/novaris-register-autostart` — explicit startup-consent helper.
 - `config/grub.cfg` — three-entry boot menu.
+
+## Administrative commands and updates
+
+The Debian-based userspace includes the `sudo` command. The `sudo` group is explicitly authorized in `/etc/sudoers.d/novaris`; Novaris configures sudo to request the root password, which is initially set to the first Administrator account's password.
+
+Run the system updater with:
+
+```sh
+sudo novarissys update
+```
+
+The updater checks the newest published GitHub release in this repository. If no release exists, or the installed version is already current, it prints `Your system is up to date!`. If a newer version exists, it downloads and verifies the release package before showing the confirmation prompt with an estimated remaining-storage figure. Choosing `y` applies the update and restarts; choosing `n` cancels without changing installed system files.
+
+### Publishing a Novaris update
+
+The main-branch GitHub Actions build produces an artifact named `novaris-update-package-<commit>` containing:
+
+- `novaris-update.tar.gz`
+- `novaris-update.tar.gz.sha256`
+
+To publish an update, create a GitHub Release with a version tag newer than the installed version and attach both files with those exact names. The updater checks the newest published release and requires both assets. Creating a GitHub Release and attaching the assets is currently a manual maintainer step; builds do not publish releases automatically.
