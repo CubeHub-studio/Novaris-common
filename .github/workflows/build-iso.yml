@@ -53,7 +53,7 @@ jobs:
       - name: Build preinstalled Novaris ISO and updater files
         run: |
           ./scripts/build-iso.sh
-          test -s "$NOVARIS_OUT_DIR/Novaris-1.0.0-alpha-x86_64.iso"
+          test -s "$NOVARIS_OUT_DIR/Novaris-$(cat VERSION)-x86_64.iso"
           test -s "$NOVARIS_WORK_DIR/novaris-rootfs.tar.gz"
           test -s "$NOVARIS_WORK_DIR/novaris-initramfs.cpio.gz"
           test -s "$NOVARIS_WORK_DIR/novaris-update.tar.gz"
@@ -95,6 +95,7 @@ jobs:
           sudo install -m 0644 "$KERNEL_IMAGE" "$INSTALLER_ROOT/opt/novaris-assets/vmlinuz"
           sudo install -m 0644 "$WORK_DIR/novaris-initramfs.cpio.gz" "$INSTALLER_ROOT/opt/novaris-assets/initramfs.cpio.gz"
           sudo install -m 0644 "$WORK_DIR/novaris-rootfs.tar.gz" "$INSTALLER_ROOT/opt/novaris-assets/novaris-rootfs.tar.gz"
+          sudo install -m 0644 VERSION "$INSTALLER_ROOT/opt/novaris-assets/version"
           sudo install -m 0755 installer/scripts/novaris-install "$INSTALLER_ROOT/usr/sbin/novaris-install"
 
           sudo tee "$INSTALLER_ROOT/init" >/dev/null <<'INIT'
@@ -105,7 +106,7 @@ jobs:
           mount -t devpts devpts /dev/pts 2>/dev/null || true
           mount -t tmpfs tmpfs /run 2>/dev/null || true
           export PATH=/usr/sbin:/usr/bin:/sbin:/bin
-          echo "Starting Novaris 1.0.0-alpha installer..."
+          echo "Starting Novaris installer..."
           /usr/sbin/novaris-install
           result=$?
           echo "Installer exited ($result). Maintenance shell follows."
@@ -179,7 +180,7 @@ jobs:
           }
           GRUB
 
-          grub-mkrescue -o "$OUT_DIR/Novaris-1.0.0-alpha-installer-x86_64.iso" "$ISO_ROOT"
+          grub-mkrescue -o "$OUT_DIR/Novaris-$(cat VERSION)-installer-x86_64.iso" "$ISO_ROOT"
           file "$OUT_DIR/Novaris-1.0.0-alpha-installer-x86_64.iso"
           sha256sum "$OUT_DIR/Novaris-1.0.0-alpha-installer-x86_64.iso"
 
@@ -194,7 +195,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: novaris-preinstalled-iso-${{ github.sha }}
-          path: out/Novaris-1.0.0-alpha-x86_64.iso
+          path: out/Novaris-*-x86_64.iso
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
