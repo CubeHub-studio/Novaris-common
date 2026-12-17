@@ -45,10 +45,12 @@ sudo install -m 0755 "$ROOT_DIR/scripts/novarissys" "$ROOTFS/usr/bin/novarissys"
 sudo mkdir -p "$ROOTFS/etc/sudoers.d"
 printf 'Defaults rootpw\n%%sudo ALL=(ALL:ALL) ALL\n' | sudo tee "$ROOTFS/etc/sudoers.d/novaris" >/dev/null
 sudo chmod 0440 "$ROOTFS/etc/sudoers.d/novaris"
-sudo chroot "$ROOTFS" /usr/sbin/visudo -cf /etc/sudoers
-printf '%s\n' "1.0.0-alpha" | sudo tee "$ROOTFS/etc/novaris/version" >/dev/null
-printf '%s\n' terminal | sudo tee "$ROOTFS/etc/novaris/default-mode" >/dev/null
-printf '%s\n' '#!/bin/sh' 'if [ "$(id -u)" -eq 0 ] || id -nG "$USER" 2>/dev/null | grep -qw sudo; then NOVARIS_ACCOUNT_TYPE=Admin; else NOVARIS_ACCOUNT_TYPE=User; fi' 'export NOVARIS_ACCOUNT_TYPE' "PS1='\\u@\${NOVARIS_ACCOUNT_TYPE}-$ '" | sudo tee "$ROOTFS/etc/profile.d/novaris-prompt.sh" >/dev/null
+sudo tee "$ROOTFS/etc/profile.d/novaris-prompt.sh" >/dev/null <<'PROMPT'
+#!/bin/sh
+if [ "$(id -u)" -eq 0 ] || id -nG "$USER" 2>/dev/null | grep -qw sudo; then NOVARIS_ACCOUNT_TYPE=Admin; else NOVARIS_ACCOUNT_TYPE=User; fi
+export NOVARIS_ACCOUNT_TYPE
+PS1='\u@'"${NOVARIS_ACCOUNT_TYPE}"'-$ '
+PROMPT
 printf '%s\n' '# Package startup scripts require user approval.' | sudo tee "$ROOTFS/etc/novaris/autostart.d/README" >/dev/null
 printf '%s\n' '# Safe-mode essential service allowlist.' | sudo tee "$ROOTFS/etc/novaris/essential.d/README" >/dev/null
 printf '%s\n' 'Novaris 1.0.0-alpha' | sudo tee "$ROOTFS/etc/issue" >/dev/null
