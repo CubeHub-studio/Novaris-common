@@ -6,7 +6,6 @@ command -v proot-distro >/dev/null 2>&1 || {
     echo "Novaris: proot-distro is missing. Run: pkg install proot-distro" >&2
     exit 1
 }
-ROOTFS="$PREFIX/var/lib/proot-distro/installed-rootfs/novaris"
 PAYLOAD="$HOME/.novaris/payload"
 mkdir -p "$PAYLOAD"
 cp "$NOVARIS_INSTALL_DIR/lib/novaris-firstboot" "$PAYLOAD/novaris-firstboot"
@@ -14,7 +13,7 @@ cp "$NOVARIS_INSTALL_DIR/lib/novaris-profile.sh" "$PAYLOAD/novaris-profile.sh"
 chmod 700 "$PAYLOAD/novaris-firstboot"
 chmod 600 "$PAYLOAD/novaris-profile.sh"
 
-if [ ! -d "$ROOTFS" ]; then
+if ! proot-distro login novaris -- /bin/true >/dev/null 2>&1; then
     echo "Novaris: preparing its separate ARM64 Linux userspace..."
     proot-distro install --override-alias novaris debian
 fi
