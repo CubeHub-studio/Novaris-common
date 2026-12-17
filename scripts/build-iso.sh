@@ -78,9 +78,22 @@ sudo rm -rf "$BOOTSTRAP"
 sudo mkdir -p "$BOOTSTRAP"/{bin,dev,proc,sys,run,newroot}
 sudo cp "$BUSYBOX" "$BOOTSTRAP/bin/busybox"
 sudo chroot "$BOOTSTRAP" /bin/busybox --install -s /bin
-for applet in sh mount umount switch_root blkid cat sleep mkdir clear; do
+
+# Debian's packaged BusyBox does not enable the blkid applet. Include the
+# util-linux blkid binary and its shared libraries in the initramfs instead.
+BLKID_BIN="$(sudo chroot "$ROOTFS" /bin/sh -c 'command -v blkid')"
+[[ -n "$BLKID_BIN" ]] || fail "The persistent root filesystem is missing util-linux blkid."
+sudo cp -L "$ROOTFS$BLKID_BIN" "$BOOTSTRAP/bin/blkid"
+while IFS= read -r library; do
+  [[ -f "$library" ]] || continue
+  sudo mkdir -p "$BOOTSTRAP$(dirname "$library")"
+  sudo cp -L "$library" "$BOOTSTRAP$library"
+done < <(ldd "$ROOTFS$BLKID_BIN" | awk '{ for (i = 1; i <= NF; i++) if ($i ~ /^\\//) print $i }' | sort -u)
+
+for applet in sh mount umount switch_root cat sleep mkdir clear; do
   [[ -x "$BOOTSTRAP/bin/$applet" ]] || fail "BusyBox initramfs is missing the required '$applet' applet."
 done
+[[ -x "$BOOTSTRAP/bin/blkid" ]] || fail "The initramfs is missing the util-linux 'blkid' binary."
 sudo install -m 0755 "$ROOT_DIR/scripts/init" "$BOOTSTRAP/init"
 sudo sh -c "cd '$BOOTSTRAP' && find . -print0 | cpio --null -o --format=newc 2>/dev/null | gzip -9 > '$WORK_DIR/novaris-initramfs.cpio.gz'"
 
