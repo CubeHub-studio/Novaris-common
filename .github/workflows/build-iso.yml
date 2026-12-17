@@ -69,8 +69,12 @@ jobs:
             exit 1
           fi
           chmod +x scripts/build-iso.sh scripts/novarissys
-          bash -n scripts/build-iso.sh scripts/novaris-firstboot scripts/novarissys
-          sh -n scripts/init scripts/novaris-mode scripts/novaris-register-autostart
+          bash -n scripts/build-iso.sh
+          bash -n scripts/novaris-firstboot
+          bash -n scripts/novarissys
+          sh -n scripts/init
+          sh -n scripts/novaris-mode
+          sh -n scripts/novaris-register-autostart
 
       - name: Compile Novaris and create ISO
         run: ./scripts/build-iso.sh
