@@ -1,0 +1,39 @@
+name: Validate Novaris Termux Edition
+
+on:
+  push:
+    branches: [termux-edition]
+  pull_request:
+    branches: [termux-edition]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check shell syntax
+        run: |
+          set -eu
+          for file in termux/install.sh termux/lib/common.sh termux/lib/novaris-firstboot termux/lib/novaris-profile.sh termux/bin/novaris termux/bin/novaris-mode termux/bin/novaris-run-gui termux/bin/novaris-uninstall; do
+            bash -n "$file"
+          done
+      - name: Check Novaris first-boot integration
+        run: |
+          grep -Fq 'United States (US/USA)' termux/lib/novaris-firstboot
+          grep -Fq 'Canada' termux/lib/novaris-firstboot
+          grep -Fq 'United Kingdom (UK)' termux/lib/novaris-firstboot
+          grep -Fq 'useradd --create-home' termux/lib/novaris-firstboot
+          grep -Fq 'sudo()' termux/lib/novaris-profile.sh
+          grep -Fq 'Novaris is shutting down.' termux/lib/novaris-profile.sh
+          grep -Fq 'proot-distro install debian' termux/bin/novaris
+      - name: Check Termux display contract
+        run: |
+          grep -Fq 'com.termux.x11' termux/lib/common.sh
+          grep -Fq 'termux-x11' termux/lib/common.sh
+          grep -Fq 'Graphical mode has been started in Termux:X11.' termux/lib/common.sh
+          grep -Fq 'export DISPLAY=:1' termux/bin/novaris-run-gui
+          grep -Fq 'ARM64' termux/install.sh
