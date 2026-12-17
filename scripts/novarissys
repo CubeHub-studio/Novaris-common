@@ -99,6 +99,7 @@ python3 - "$TMP_DIR/novaris-update.tar.gz" <<'PY'
 import sys, tarfile, posixpath
 allowed_roots=("rootfs/usr", "rootfs/bin", "rootfs/sbin", "rootfs/lib", "rootfs/lib64", "rootfs/opt", "rootfs/etc/os-release",
                "boot/novaris/vmlinuz", "boot/novaris/initramfs.cpio.gz")
+allowed_directories={"rootfs", "rootfs/etc", "boot", "boot/novaris"}
 try:
     with tarfile.open(sys.argv[1], "r:gz") as archive:
         for member in archive.getmembers():
@@ -107,13 +108,18 @@ try:
                 continue
             if name.startswith("/") or ".." in name.split("/"):
                 raise ValueError("unsafe archive path")
+            if member.isdir() and name in allowed_directories:
+                continue
             if not any(name == root or name.startswith(root + "/") for root in allowed_roots):
                 raise ValueError(f"unexpected path: {name}")
             if not (member.isfile() or member.isdir() or member.issym()):
                 raise ValueError(f"unsupported archive entry: {name}")
             if member.issym():
                 target=posixpath.normpath(posixpath.join(posixpath.dirname(name), member.linkname))
-                if member.linkname.startswith("/") or target.startswith("../") or target == "..":
+                if member.linkname.startswith("/"):
+                    if not member.linkname.startswith(("/usr/", "/etc/alternatives/", "/bin/", "/sbin/", "/lib/", "/lib64/")):
+                        raise ValueError(f"unsafe absolute symlink: {name}")
+                elif target.startswith("../") or target == ".." or not target.startswith("rootfs/"):
                     raise ValueError(f"unsafe symlink: {name}")
 except Exception as exc:
     print(f"Novaris: rejected update archive: {exc}", file=sys.stderr)
