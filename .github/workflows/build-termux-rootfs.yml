@@ -32,7 +32,7 @@ jobs:
           mkdir -p "$PWD/out"
           docker run --rm --platform linux/arm64 \
             -v "$PWD:/work" -w /work alpine:3.22 sh -euxc '
-              apk add --no-cache build-base wget tar bzip2
+              apk add --no-cache build-base linux-headers wget tar bzip2
               wget -q https://busybox.net/downloads/busybox-1.37.0.tar.bz2
               tar -xjf busybox-1.37.0.tar.bz2
               cd busybox-1.37.0
