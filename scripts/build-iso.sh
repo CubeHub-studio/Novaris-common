@@ -7,6 +7,8 @@ OUT_DIR="${NOVARIS_OUT_DIR:-$ROOT_DIR/out}"
 [[ "$OUT_DIR" = /* ]] || OUT_DIR="$ROOT_DIR/$OUT_DIR"
 KERNEL_VERSION="${NOVARIS_KERNEL_VERSION:-6.12.50}"
 JOBS="${NOVARIS_JOBS:-$(nproc)}"
+NOVARIS_VERSION="$(cat "$ROOT_DIR/VERSION")"
+[[ -n "$NOVARIS_VERSION" ]] || fail "VERSION is empty."
 ROOTFS="$WORK_DIR/rootfs"
 BOOTSTRAP="$WORK_DIR/initramfs-root"
 ISO_ROOT="$WORK_DIR/iso"
@@ -43,7 +45,7 @@ sudo mkdir -p "$ROOTFS" "$ISO_ROOT/boot/grub"
 sudo debootstrap --variant=minbase --include=bash,coreutils,util-linux,passwd,login,sudo,locales,ca-certificates,procps,iproute2,ncurses-bin,less,nano,tar,gzip,findutils,grep,sed,gawk,wget,python3,busybox-static,isc-dhcp-client bookworm "$ROOTFS" http://deb.debian.org/debian
 sudo chroot "$ROOTFS" /bin/bash -c 'getent group sudo >/dev/null || groupadd sudo; command -v useradd >/dev/null; command -v chpasswd >/dev/null; command -v switch_root >/dev/null; command -v agetty >/dev/null; command -v locale-gen >/dev/null; command -v sudo >/dev/null; command -v visudo >/dev/null; command -v dhclient >/dev/null; command -v ip >/dev/null; command -v python3 >/dev/null'
 sudo mkdir -p "$ROOTFS"/{etc/novaris,etc/novaris/autostart.d,etc/novaris/essential.d,etc/profile.d,var/lib/novaris,boot,run,tmp}
-printf '%s\\n' '1.0.0-alpha' | sudo tee "$ROOTFS/etc/novaris/version" >/dev/null
+printf '%s\\n' "$NOVARIS_VERSION" | sudo tee "$ROOTFS/etc/novaris/version" >/dev/null
 sudo install -m 0755 "$ROOT_DIR/scripts/init" "$ROOTFS/init"
 sudo install -m 0755 "$ROOT_DIR/scripts/novaris-firstboot" "$ROOTFS/usr/sbin/novaris-firstboot"
 sudo install -m 0755 "$ROOT_DIR/scripts/novaris-mode" "$ROOTFS/usr/bin/novaris-mode"
@@ -60,7 +62,7 @@ PS1='\u@'"${NOVARIS_ACCOUNT_TYPE}"'-$ '
 PROMPT
 printf '%s\n' '# Package startup scripts require user approval.' | sudo tee "$ROOTFS/etc/novaris/autostart.d/README" >/dev/null
 printf '%s\n' '# Safe-mode essential service allowlist.' | sudo tee "$ROOTFS/etc/novaris/essential.d/README" >/dev/null
-printf '%s\n' 'Novaris 1.0.0-alpha' | sudo tee "$ROOTFS/etc/issue" >/dev/null
+printf '%s\n' "Novaris $NOVARIS_VERSION" | sudo tee "$ROOTFS/etc/issue" >/dev/null
 sudo tee "$ROOTFS/etc/os-release" >/dev/null <<'OS'
 NAME="Novaris"
 PRETTY_NAME="Novaris 1.0.0-alpha"
@@ -118,10 +120,10 @@ sudo tar -C "$UPDATE_ROOT" -czf "$WORK_DIR/novaris-update.tar.gz" rootfs boot
 sudo install -m 0644 "$KERNEL_IMAGE" "$ISO_ROOT/boot/vmlinuz"
 sudo install -m 0644 "$WORK_DIR/novaris-initramfs.cpio.gz" "$ISO_ROOT/boot/initramfs.cpio.gz"
 sudo install -m 0644 "$ROOT_DIR/config/grub.cfg" "$ISO_ROOT/boot/grub/grub.cfg"
-grub-mkrescue -o "$OUT_DIR/Novaris-1.0.0-alpha-x86_64.iso" "$ISO_ROOT" >/dev/null
+grub-mkrescue -o "$OUT_DIR/Novaris-${NOVARIS_VERSION}-x86_64.iso" "$ISO_ROOT" >/dev/null
 log "Kernel: $KERNEL_IMAGE"
 log "Persistent rootfs: $WORK_DIR/novaris-rootfs.tar.gz"
 log "Boot initramfs: $WORK_DIR/novaris-initramfs.cpio.gz"
 log "Update package: $WORK_DIR/novaris-update.tar.gz"
 log "Update checksum: $WORK_DIR/novaris-update.tar.gz.sha256"
-log "Live ISO: $OUT_DIR/Novaris-1.0.0-alpha-x86_64.iso"
+log "Live ISO: $OUT_DIR/Novaris-${NOVARIS_VERSION}-x86_64.iso"
