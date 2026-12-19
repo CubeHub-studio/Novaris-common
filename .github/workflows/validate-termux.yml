@@ -30,3 +30,5 @@ jobs:
           grep -Fq 'busybox-1.37.0' .github/workflows/build-termux-rootfs.yml
           ! grep -Fq 'proot-distro' termux/bin/novaris
           ! grep -Fq 'apt-get' termux/bin/novaris
+          # Runtime scripts must expand Termux environment variables, not quote them literally.
+          ! grep -Fq '\\${PREFIX' install.sh bin/novaris-uninstall termux/bin/novaris
