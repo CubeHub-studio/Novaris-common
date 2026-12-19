@@ -43,7 +43,8 @@ jobs:
                   -e "s/^# CONFIG_FEATURE_SH_STANDALONE is not set$/CONFIG_FEATURE_SH_STANDALONE=y/" \
                   -e "s/^CONFIG_TC=y$/# CONFIG_TC is not set/" \
                   .config > .config.novaris
-              mv .config.novaris .config
+              cat .config.novaris > .config
+              rm .config.novaris
               # BusyBox 1.37's tc applet expects legacy CBQ definitions removed
               # from the current Alpine Linux headers. Novaris does not need tc.
               # defconfig already writes a complete BusyBox .config.
