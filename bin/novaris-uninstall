@@ -1,6 +1,6 @@
 #!/data/data/com.termux/files/usr/bin/sh
 set -eu
-PREFIX="\${PREFIX:-/data/data/com.termux/files/usr}"
+PREFIX="${PREFIX:-/data/data/com.termux/files/usr}"
 STATE_DIR="$HOME/.novaris"
 echo "This will remove Novaris launchers, installed files, its independent rootfs, and Novaris settings."
 echo "If the old Debian-based Novaris environment exists, it can also be removed."
