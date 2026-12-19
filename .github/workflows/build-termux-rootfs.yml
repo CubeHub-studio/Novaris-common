@@ -48,11 +48,15 @@ jobs:
                   -e "s/^# CONFIG_FEATURE_SH_STANDALONE is not set$/CONFIG_FEATURE_SH_STANDALONE=y/" \
                   -e "s/^CONFIG_TC=y$/# CONFIG_TC is not set/" \
                   .config > .config.novaris
-              mv .config.novaris .config
+              # Keep the edited configuration under its own filename. Do not
+              # replace .config: in this build environment that path can vanish
+              # after Kconfig finishes. Tell Kbuild to use the edited file.
+              grep -q "^CONFIG_STATIC=y$" .config.novaris
+              grep -q "^CONFIG_FEATURE_SH_STANDALONE=y$" .config.novaris
+              grep -q "^# CONFIG_TC is not set$" .config.novaris
+              export KCONFIG_CONFIG="$PWD/.config.novaris"
               # BusyBox 1.37's tc applet expects legacy CBQ definitions removed
               # from the current Alpine Linux headers. Novaris does not need tc.
-              # defconfig already writes a complete BusyBox .config.
-              grep -q "^# CONFIG_TC is not set$" .config
               make -j"$(nproc)"
               ROOTFS=/work/out/rootfs
               mkdir -p "$ROOTFS"
