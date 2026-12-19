@@ -31,53 +31,55 @@ jobs:
           set -eu
           mkdir -p "$PWD/out"
           docker run --rm --platform linux/arm64 \
-            -v "$PWD:/work" -w /work alpine:3.22 sh -euxc '
+            -v "$PWD:/work" -w /tmp alpine:3.22 sh -euxc '
               apk add --no-cache build-base linux-headers wget tar bzip2
+              mkdir -p /tmp/novaris-build
+              cd /tmp/novaris-build
               wget -q https://busybox.net/downloads/busybox-1.37.0.tar.bz2
               tar -xjf busybox-1.37.0.tar.bz2
               cd busybox-1.37.0
-              # Force Kconfig to use a normal file in this directory. Some
-              # runner/container environments export KCONFIG_CONFIG as a
-              # temporary file descriptor, which disappears after defconfig.
+              # Build outside the host bind mount. Kconfig and Kbuild create,
+              # rename, and remove many temporary files; keeping the source on
+              # the container filesystem avoids bind-mount filesystem quirks.
               unset KCONFIG_CONFIG
               export KCONFIG_CONFIG="$PWD/.config"
-              make defconfig
-              # Apply all configuration edits in one pass. Avoid repeated sed -i
-              # replacements, which can lose the config file in this build image.
+              test -f Makefile
+              make defconfig </dev/null
+              test -f Makefile
+              test -s .config
               sed -e "s/^# CONFIG_STATIC is not set$/CONFIG_STATIC=y/" \
                   -e "s/^# CONFIG_FEATURE_SH_STANDALONE is not set$/CONFIG_FEATURE_SH_STANDALONE=y/" \
                   -e "s/^CONFIG_TC=y$/# CONFIG_TC is not set/" \
                   .config > .config.novaris
-              # Keep the edited configuration under its own filename. Do not
-              # replace .config: in this build environment that path can vanish
-              # after Kconfig finishes. Tell Kbuild to use the edited file.
               grep -q "^CONFIG_STATIC=y$" .config.novaris
               grep -q "^CONFIG_FEATURE_SH_STANDALONE=y$" .config.novaris
               grep -q "^# CONFIG_TC is not set$" .config.novaris
-              export KCONFIG_CONFIG="$PWD/.config.novaris"
-              # BusyBox 1.37's tc applet expects legacy CBQ definitions removed
-              # from the current Alpine Linux headers. Novaris does not need tc.
+              cp .config.novaris .config
+              export KCONFIG_CONFIG="$PWD/.config"
+              # BusyBox 1.37 tc is disabled because current Alpine headers no
+              # longer provide the legacy CBQ definitions it expects.
               make -j"$(nproc)"
-              ROOTFS=/work/out/rootfs
+              ROOTFS=/tmp/novaris-rootfs
+              rm -rf "$ROOTFS"
               mkdir -p "$ROOTFS"
               make CONFIG_PREFIX="$ROOTFS" install
               mkdir -p "$ROOTFS/etc/novaris" "$ROOTFS/root" "$ROOTFS/proc" "$ROOTFS/sys" "$ROOTFS/dev" "$ROOTFS/tmp" "$ROOTFS/host-home" "$ROOTFS/var/lib/novaris" "$ROOTFS/etc/profile.d"
-              printf "%s\n" "root:x:0:0:root:/root:/bin/sh" "nobody:x:65534:65534:nobody:/nonexistent:/bin/false" > "$ROOTFS/etc/passwd"
-              printf "%s\n" "root:x:0:" "users:x:100:" "wheel:x:10:" > "$ROOTFS/etc/group"
-              printf "%s\n" "root:*:19000:0:99999:7:::" > "$ROOTFS/etc/shadow"
+              printf "%s\\n" "root:x:0:0:root:/root:/bin/sh" "nobody:x:65534:65534:nobody:/nonexistent:/bin/false" > "$ROOTFS/etc/passwd"
+              printf "%s\\n" "root:x:0:" "users:x:100:" "wheel:x:10:" > "$ROOTFS/etc/group"
+              printf "%s\\n" "root:*:19000:0:99999:7:::" > "$ROOTFS/etc/shadow"
               chmod 600 "$ROOTFS/etc/shadow"
               : > "$ROOTFS/etc/resolv.conf"
               : > "$ROOTFS/etc/hosts"
-              printf "%s\n" "Novaris" > "$ROOTFS/etc/hostname"
-              printf "%s\n" "NAME=Novaris" "ID=novaris" "PRETTY_NAME=Novaris Termux Edition" "VERSION=0.1.0" "VERSION_ID=0.1.0" "ID_LIKE=" > "$ROOTFS/etc/os-release"
-              printf "%s\n" "0.1.0" > "$ROOTFS/etc/novaris/version"
-              printf "%s\n" "Novaris 0.1.0 (ARM64)" > "$ROOTFS/etc/issue"
+              printf "%s\\n" "Novaris" > "$ROOTFS/etc/hostname"
+              printf "%s\\n" "NAME=Novaris" "ID=novaris" "PRETTY_NAME=Novaris Termux Edition" "VERSION=0.1.0" "VERSION_ID=0.1.0" "ID_LIKE=" > "$ROOTFS/etc/os-release"
+              printf "%s\\n" "0.1.0" > "$ROOTFS/etc/novaris/version"
+              printf "%s\\n" "Novaris 0.1.0 (ARM64)" > "$ROOTFS/etc/issue"
               cat > "$ROOTFS/etc/profile" <<EOF
           export PATH=/bin:/sbin:/usr/bin:/usr/sbin
           export HOME=/root
           export HOSTNAME=Novaris
           export NOVARIS_VERSION=0.1.0
-          PS1="root@Novaris-\$ "
+          PS1="root@Novaris-\\$ "
           EOF
               cat > "$ROOTFS/root/.profile" <<EOF
           [ -r /etc/profile ] && . /etc/profile
@@ -100,7 +102,7 @@ jobs:
               chmod 755 "$ROOTFS/init"
               cat > "$ROOTFS/bin/novarisctl" <<EOF
           #!/bin/sh
-          case "\${1:-status}" in
+          case "\\${1:-status}" in
             status)
               echo "Novaris 0.1.0"
               echo "Architecture: ARM64"
@@ -110,12 +112,12 @@ jobs:
               ;;
             version) cat /etc/novaris/version ;;
             help) echo "Usage: novarisctl {status|version|help}" ;;
-            *) echo "Unknown command: \$1" >&2; exit 2 ;;
+            *) echo "Unknown command: \\$1" >&2; exit 2 ;;
           esac
           EOF
               chmod 755 "$ROOTFS/bin/novarisctl"
+              tar --numeric-owner -czf /work/novaris-rootfs-aarch64.tar.gz -C "$ROOTFS" .
               cd /work
-              tar --numeric-owner -czf novaris-rootfs-aarch64.tar.gz -C "$ROOTFS" .
               sha256sum novaris-rootfs-aarch64.tar.gz > novaris-rootfs-aarch64.tar.gz.sha256
             '
 
