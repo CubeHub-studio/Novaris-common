@@ -36,6 +36,11 @@ jobs:
               wget -q https://busybox.net/downloads/busybox-1.37.0.tar.bz2
               tar -xjf busybox-1.37.0.tar.bz2
               cd busybox-1.37.0
+              # Force Kconfig to use a normal file in this directory. Some
+              # runner/container environments export KCONFIG_CONFIG as a
+              # temporary file descriptor, which disappears after defconfig.
+              unset KCONFIG_CONFIG
+              export KCONFIG_CONFIG="$PWD/.config"
               make defconfig
               # Apply all configuration edits in one pass. Avoid repeated sed -i
               # replacements, which can lose the config file in this build image.
@@ -43,8 +48,7 @@ jobs:
                   -e "s/^# CONFIG_FEATURE_SH_STANDALONE is not set$/CONFIG_FEATURE_SH_STANDALONE=y/" \
                   -e "s/^CONFIG_TC=y$/# CONFIG_TC is not set/" \
                   .config > .config.novaris
-              cat .config.novaris > .config
-              rm .config.novaris
+              mv .config.novaris .config
               # BusyBox 1.37's tc applet expects legacy CBQ definitions removed
               # from the current Alpine Linux headers. Novaris does not need tc.
               # defconfig already writes a complete BusyBox .config.
