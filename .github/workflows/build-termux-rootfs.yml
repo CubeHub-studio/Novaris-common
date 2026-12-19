@@ -50,18 +50,14 @@ jobs:
               sed -e "s/^# CONFIG_STATIC is not set$/CONFIG_STATIC=y/" \
                   -e "s/^# CONFIG_FEATURE_SH_STANDALONE is not set$/CONFIG_FEATURE_SH_STANDALONE=y/" \
                   -e "s/^CONFIG_TC=y$/# CONFIG_TC is not set/" \
+                  -e "s/^CONFIG_SHA1_HWACCEL=y$/# CONFIG_SHA1_HWACCEL is not set/" \
                   .config > .config.novaris
               grep -q "^CONFIG_STATIC=y$" .config.novaris
               grep -q "^CONFIG_FEATURE_SH_STANDALONE=y$" .config.novaris
               grep -q "^# CONFIG_TC is not set$" .config.novaris
               cp .config.novaris .config
               export KCONFIG_CONFIG="$PWD/.config"
-              # BusyBox 1.37.0 references x86-only SHA-NI code on ARM64 when
-              # SHA1_HWACCEL is enabled. Apply the upstream architecture guard.
-              sed -i '/sha1_process_block64_shaNI/i\# if defined(__GNUC__) && (defined(__i386__) || defined(__x86_64__))' libbb/hash_md5_sha.c
-              sed -i '/sha1_process_block64_shaNI/a\# endif' libbb/hash_md5_sha.c
-              grep -qF '# if defined(__GNUC__) && (defined(__i386__) || defined(__x86_64__))' libbb/hash_md5_sha.c
-              grep -qF 'sha1_process_block64_shaNI' libbb/hash_md5_sha.c
+              grep -q "^# CONFIG_SHA1_HWACCEL is not set$" .config.novaris
               # BusyBox 1.37 tc is disabled because current Alpine headers no
               # longer provide the legacy CBQ definitions it expects.
               make -j"$(nproc)"
