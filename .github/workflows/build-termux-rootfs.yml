@@ -46,7 +46,7 @@ jobs:
               mv .config.novaris .config
               # BusyBox 1.37's tc applet expects legacy CBQ definitions removed
               # from the current Alpine Linux headers. Novaris does not need tc.
-              make oldconfig </dev/null
+              # defconfig already writes a complete BusyBox .config.
               grep -q "^# CONFIG_TC is not set$" .config
               make -j"$(nproc)"
               ROOTFS=/work/out/rootfs
