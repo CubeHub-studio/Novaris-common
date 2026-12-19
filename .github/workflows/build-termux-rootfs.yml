@@ -81,7 +81,7 @@ jobs:
           export HOME=/root
           export HOSTNAME=Novaris
           export NOVARIS_VERSION=0.1.0
-          PS1="root@Novaris-\\$ "
+          PS1="root@Novaris-\$ "
           EOF
               cat > "$ROOTFS/root/.profile" <<EOF
           [ -r /etc/profile ] && . /etc/profile
@@ -104,7 +104,7 @@ jobs:
               chmod 755 "$ROOTFS/init"
               cat > "$ROOTFS/bin/novarisctl" <<EOF
           #!/bin/sh
-          case "\\${1:-status}" in
+          case "\${1:-status}" in
             status)
               echo "Novaris 0.1.0"
               echo "Architecture: ARM64"
@@ -114,7 +114,7 @@ jobs:
               ;;
             version) cat /etc/novaris/version ;;
             help) echo "Usage: novarisctl {status|version|help}" ;;
-            *) echo "Unknown command: \\$1" >&2; exit 2 ;;
+            *) echo "Unknown command: \$1" >&2; exit 2 ;;
           esac
           EOF
               chmod 755 "$ROOTFS/bin/novarisctl"
