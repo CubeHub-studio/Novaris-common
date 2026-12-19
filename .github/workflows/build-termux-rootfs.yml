@@ -37,11 +37,15 @@ jobs:
               tar -xjf busybox-1.37.0.tar.bz2
               cd busybox-1.37.0
               make defconfig
-              sed -i "s/# CONFIG_STATIC is not set/CONFIG_STATIC=y/" .config
-              sed -i "s/# CONFIG_FEATURE_SH_STANDALONE is not set/CONFIG_FEATURE_SH_STANDALONE=y/" .config
+              # Apply all configuration edits in one pass. Avoid repeated sed -i
+              # replacements, which can lose the config file in this build image.
+              sed -e "s/^# CONFIG_STATIC is not set$/CONFIG_STATIC=y/" \
+                  -e "s/^# CONFIG_FEATURE_SH_STANDALONE is not set$/CONFIG_FEATURE_SH_STANDALONE=y/" \
+                  -e "s/^CONFIG_TC=y$/# CONFIG_TC is not set/" \
+                  .config > .config.novaris
+              mv .config.novaris .config
               # BusyBox 1.37's tc applet expects legacy CBQ definitions removed
               # from the current Alpine Linux headers. Novaris does not need tc.
-              sed -i "s/^CONFIG_TC=y/# CONFIG_TC is not set/" .config
               make oldconfig </dev/null
               grep -q "^# CONFIG_TC is not set$" .config
               make -j"$(nproc)"
