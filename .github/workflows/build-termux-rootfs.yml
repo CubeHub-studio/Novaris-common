@@ -58,10 +58,12 @@ jobs:
               export KCONFIG_CONFIG="$PWD/.config"
               # BusyBox 1.37.0 references x86-only SHA-NI code on ARM64 when
               # SHA1_HWACCEL is enabled. Apply the upstream architecture guard.
-              sed -i '/sha1_process_block64_shaNI/i\\# if defined(__GNUC__) && (defined(__i386__) || defined(__x86_64__))' libbb/hash_md5_sha.c
-              sed -i '/sha1_process_block64_shaNI/a\\# endif' libbb/hash_md5_sha.c
-              grep -B 1 -A 1 -q 'sha1_process_block64_shaNI' libbb/hash_md5_sha.c
-              grep -q '^# if defined(__GNUC__) && (defined(__i386__) || defined(__x86_64__))              # longer provide the legacy CBQ definitions it expects.
+              sed -i '/sha1_process_block64_shaNI/i\# if defined(__GNUC__) && (defined(__i386__) || defined(__x86_64__))' libbb/hash_md5_sha.c
+              sed -i '/sha1_process_block64_shaNI/a\# endif' libbb/hash_md5_sha.c
+              grep -qF '# if defined(__GNUC__) && (defined(__i386__) || defined(__x86_64__))' libbb/hash_md5_sha.c
+              grep -qF 'sha1_process_block64_shaNI' libbb/hash_md5_sha.c
+              # BusyBox 1.37 tc is disabled because current Alpine headers no
+              # longer provide the legacy CBQ definitions it expects.
               make -j"$(nproc)"
               ROOTFS=/tmp/novaris-rootfs
               rm -rf "$ROOTFS"
