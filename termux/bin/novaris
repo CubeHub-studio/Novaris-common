@@ -1,7 +1,7 @@
 #!/data/data/com.termux/files/usr/bin/sh
 set -eu
-. "\${PREFIX:-/data/data/com.termux/files/usr}/opt/novaris-termux/lib/common.sh"
-ROOTFS="\${PREFIX:-/data/data/com.termux/files/usr}/var/lib/novaris/rootfs"
+. "${PREFIX:-/data/data/com.termux/files/usr}/opt/novaris-termux/lib/common.sh"
+ROOTFS="${PREFIX:-/data/data/com.termux/files/usr}/var/lib/novaris/rootfs"
 if ! command -v proot >/dev/null 2>&1; then
     echo "Novaris: PRoot is required. Install it with: pkg install proot" >&2
     exit 1
