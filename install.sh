@@ -1,6 +1,6 @@
 #!/data/data/com.termux/files/usr/bin/sh
 set -eu
-if [ -z "\${PREFIX:-}" ] || [ -z "\${TERMUX_VERSION:-}" ]; then
+if [ -z "${PREFIX:-}" ] || [ -z "${TERMUX_VERSION:-}" ]; then
     echo "Novaris Termux edition must be installed from inside Termux." >&2
     exit 1
 fi
