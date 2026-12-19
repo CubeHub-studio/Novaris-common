@@ -56,6 +56,191 @@ jobs:
               grep -q "^# CONFIG_TC is not set$" .config.novaris
               cp .config.novaris .config
               export KCONFIG_CONFIG="$PWD/.config"
+              # BusyBox 1.37.0 references x86-only SHA-NI code on ARM64 when
+              # SHA1_HWACCEL is enabled. Apply the upstream architecture guard.
+              sed -i '/sha1_process_block64_shaNI/i\\# if defined(__GNUC__) && (defined(__i386__) || defined(__x86_64__))' libbb/hash_md5_sha.c
+              sed -i '/sha1_process_block64_shaNI/a\\# endif' libbb/hash_md5_sha.c
+              grep -B 1 -A 1 -q 'sha1_process_block64_shaNI' libbb/hash_md5_sha.c
+              grep -q '^# if defined(__GNUC__) && (defined(__i386__) || defined(__x86_64__))              # longer provide the legacy CBQ definitions it expects.
+              make -j"$(nproc)"
+              ROOTFS=/tmp/novaris-rootfs
+              rm -rf "$ROOTFS"
+              mkdir -p "$ROOTFS"
+              make CONFIG_PREFIX="$ROOTFS" install
+              mkdir -p "$ROOTFS/etc/novaris" "$ROOTFS/root" "$ROOTFS/proc" "$ROOTFS/sys" "$ROOTFS/dev" "$ROOTFS/tmp" "$ROOTFS/host-home" "$ROOTFS/var/lib/novaris" "$ROOTFS/etc/profile.d"
+              printf "%s\\n" "root:x:0:0:root:/root:/bin/sh" "nobody:x:65534:65534:nobody:/nonexistent:/bin/false" > "$ROOTFS/etc/passwd"
+              printf "%s\\n" "root:x:0:" "users:x:100:" "wheel:x:10:" > "$ROOTFS/etc/group"
+              printf "%s\\n" "root:*:19000:0:99999:7:::" > "$ROOTFS/etc/shadow"
+              chmod 600 "$ROOTFS/etc/shadow"
+              : > "$ROOTFS/etc/resolv.conf"
+              : > "$ROOTFS/etc/hosts"
+              printf "%s\\n" "Novaris" > "$ROOTFS/etc/hostname"
+              printf "%s\\n" "NAME=Novaris" "ID=novaris" "PRETTY_NAME=Novaris Termux Edition" "VERSION=0.1.0" "VERSION_ID=0.1.0" "ID_LIKE=" > "$ROOTFS/etc/os-release"
+              printf "%s\\n" "0.1.0" > "$ROOTFS/etc/novaris/version"
+              printf "%s\\n" "Novaris 0.1.0 (ARM64)" > "$ROOTFS/etc/issue"
+              cat > "$ROOTFS/etc/profile" <<EOF
+          export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+          export HOME=/root
+          export HOSTNAME=Novaris
+          export NOVARIS_VERSION=0.1.0
+          PS1="root@Novaris-\\$ "
+          EOF
+              cat > "$ROOTFS/root/.profile" <<EOF
+          [ -r /etc/profile ] && . /etc/profile
+          EOF
+              cat > "$ROOTFS/init" <<EOF
+          #!/bin/sh
+          export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+          export HOME=/root
+          mount -t proc proc /proc 2>/dev/null || :
+          mount -t sysfs sysfs /sys 2>/dev/null || :
+          mount -t devtmpfs devtmpfs /dev 2>/dev/null || :
+          hostname Novaris 2>/dev/null || :
+          echo
+          cat /etc/issue
+          echo "Independent Novaris userspace started."
+          echo "Type novarisctl for system information."
+          echo
+          exec /bin/sh -l
+          EOF
+              chmod 755 "$ROOTFS/init"
+              cat > "$ROOTFS/bin/novarisctl" <<EOF
+          #!/bin/sh
+          case "\\${1:-status}" in
+            status)
+              echo "Novaris 0.1.0"
+              echo "Architecture: ARM64"
+              echo "Userspace: BusyBox + musl (static)"
+              echo "Kernel: Android host kernel"
+              echo "Package manager: not yet implemented"
+              ;;
+            version) cat /etc/novaris/version ;;
+            help) echo "Usage: novarisctl {status|version|help}" ;;
+            *) echo "Unknown command: \\$1" >&2; exit 2 ;;
+          esac
+          EOF
+              chmod 755 "$ROOTFS/bin/novarisctl"
+              tar --numeric-owner -czf /work/novaris-rootfs-aarch64.tar.gz -C "$ROOTFS" .
+              cd /work
+              sha256sum novaris-rootfs-aarch64.tar.gz > novaris-rootfs-aarch64.tar.gz.sha256
+            '
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: novaris-termux-rootfs-aarch64
+          path: |
+            novaris-rootfs-aarch64.tar.gz
+            novaris-rootfs-aarch64.tar.gz.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish rolling Novaris rootfs release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: termux-core-latest
+          name: Novaris Termux Core (rolling)
+          body: |
+            Automatically built ARM64 Novaris userspace.
+            Contains a static BusyBox + musl root filesystem and Novaris-owned startup/configuration files.
+            This is a rolling development build, not a stable release.
+          prerelease: true
+          make_latest: false
+          files: |
+            novaris-rootfs-aarch64.tar.gz
+            novaris-rootfs-aarch64.tar.gz.sha256
+          overwrite_files: true
+ libbb/hash_md5_sha.c
+              grep -q '^# endif              # longer provide the legacy CBQ definitions it expects.
+              make -j"$(nproc)"
+              ROOTFS=/tmp/novaris-rootfs
+              rm -rf "$ROOTFS"
+              mkdir -p "$ROOTFS"
+              make CONFIG_PREFIX="$ROOTFS" install
+              mkdir -p "$ROOTFS/etc/novaris" "$ROOTFS/root" "$ROOTFS/proc" "$ROOTFS/sys" "$ROOTFS/dev" "$ROOTFS/tmp" "$ROOTFS/host-home" "$ROOTFS/var/lib/novaris" "$ROOTFS/etc/profile.d"
+              printf "%s\\n" "root:x:0:0:root:/root:/bin/sh" "nobody:x:65534:65534:nobody:/nonexistent:/bin/false" > "$ROOTFS/etc/passwd"
+              printf "%s\\n" "root:x:0:" "users:x:100:" "wheel:x:10:" > "$ROOTFS/etc/group"
+              printf "%s\\n" "root:*:19000:0:99999:7:::" > "$ROOTFS/etc/shadow"
+              chmod 600 "$ROOTFS/etc/shadow"
+              : > "$ROOTFS/etc/resolv.conf"
+              : > "$ROOTFS/etc/hosts"
+              printf "%s\\n" "Novaris" > "$ROOTFS/etc/hostname"
+              printf "%s\\n" "NAME=Novaris" "ID=novaris" "PRETTY_NAME=Novaris Termux Edition" "VERSION=0.1.0" "VERSION_ID=0.1.0" "ID_LIKE=" > "$ROOTFS/etc/os-release"
+              printf "%s\\n" "0.1.0" > "$ROOTFS/etc/novaris/version"
+              printf "%s\\n" "Novaris 0.1.0 (ARM64)" > "$ROOTFS/etc/issue"
+              cat > "$ROOTFS/etc/profile" <<EOF
+          export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+          export HOME=/root
+          export HOSTNAME=Novaris
+          export NOVARIS_VERSION=0.1.0
+          PS1="root@Novaris-\\$ "
+          EOF
+              cat > "$ROOTFS/root/.profile" <<EOF
+          [ -r /etc/profile ] && . /etc/profile
+          EOF
+              cat > "$ROOTFS/init" <<EOF
+          #!/bin/sh
+          export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+          export HOME=/root
+          mount -t proc proc /proc 2>/dev/null || :
+          mount -t sysfs sysfs /sys 2>/dev/null || :
+          mount -t devtmpfs devtmpfs /dev 2>/dev/null || :
+          hostname Novaris 2>/dev/null || :
+          echo
+          cat /etc/issue
+          echo "Independent Novaris userspace started."
+          echo "Type novarisctl for system information."
+          echo
+          exec /bin/sh -l
+          EOF
+              chmod 755 "$ROOTFS/init"
+              cat > "$ROOTFS/bin/novarisctl" <<EOF
+          #!/bin/sh
+          case "\\${1:-status}" in
+            status)
+              echo "Novaris 0.1.0"
+              echo "Architecture: ARM64"
+              echo "Userspace: BusyBox + musl (static)"
+              echo "Kernel: Android host kernel"
+              echo "Package manager: not yet implemented"
+              ;;
+            version) cat /etc/novaris/version ;;
+            help) echo "Usage: novarisctl {status|version|help}" ;;
+            *) echo "Unknown command: \\$1" >&2; exit 2 ;;
+          esac
+          EOF
+              chmod 755 "$ROOTFS/bin/novarisctl"
+              tar --numeric-owner -czf /work/novaris-rootfs-aarch64.tar.gz -C "$ROOTFS" .
+              cd /work
+              sha256sum novaris-rootfs-aarch64.tar.gz > novaris-rootfs-aarch64.tar.gz.sha256
+            '
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: novaris-termux-rootfs-aarch64
+          path: |
+            novaris-rootfs-aarch64.tar.gz
+            novaris-rootfs-aarch64.tar.gz.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish rolling Novaris rootfs release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: termux-core-latest
+          name: Novaris Termux Core (rolling)
+          body: |
+            Automatically built ARM64 Novaris userspace.
+            Contains a static BusyBox + musl root filesystem and Novaris-owned startup/configuration files.
+            This is a rolling development build, not a stable release.
+          prerelease: true
+          make_latest: false
+          files: |
+            novaris-rootfs-aarch64.tar.gz
+            novaris-rootfs-aarch64.tar.gz.sha256
+          overwrite_files: true
+ libbb/hash_md5_sha.c
               # BusyBox 1.37 tc is disabled because current Alpine headers no
               # longer provide the legacy CBQ definitions it expects.
               make -j"$(nproc)"
