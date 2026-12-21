@@ -211,6 +211,104 @@ function UI.chooseSession(sessions)
   end
 end
 
+local function fileBrowser()
+  local path="/"
+  local selected=1
+  while true do
+    local entries={}
+    if fs.exists(path) and fs.isDir(path) then entries=fs.list(path); table.sort(entries) end
+    if gfx then
+      frame("FILE BROWSER",C.cyan)
+      text(12,23,"PATH: "..path,C.yellow)
+      local visible=math.max(1,math.floor((H-58)/12))
+      local first=math.max(1,math.min(selected-math.floor(visible/2),#entries-visible+1))
+      for row=1,visible do
+        local index=first+row-1
+        local name=entries[index]
+        if name then
+          local y=38+(row-1)*12
+          local full=fs.combine(path,name)
+          if index==selected then fill(8,y-2,W-16,10,C.blue) end
+          text(14,y,name..(fs.isDir(full) and "/" or ""),index==selected and C.white or C.lightGray)
+        end
+      end
+      centered(H-24,"UP/DOWN: MOVE  ENTER: OPEN  BACKSPACE: UP  Q: CLOSE",C.white)
+    else
+      term.setBackgroundColor(C.black); term.setTextColor(C.white); term.clear(); term.setCursorPos(1,1)
+      print("File Browser — "..path); print("")
+      for i,name in ipairs(entries) do print((i==selected and "> " or "  ")..name..(fs.isDir(fs.combine(path,name)) and "/" or "")) end
+      print(""); print("Up/down: move | Enter: open | Backspace: up | Q: close")
+    end
+    local _,key=os.pullEvent("key")
+    if key==keys.up and #entries>0 then selected=((selected-2)%#entries)+1
+    elseif key==keys.down and #entries>0 then selected=(selected%#entries)+1
+    elseif key==keys.backspace then
+      if path~="/" then path=fs.getDir(path); if path=="" then path="/" end; selected=1 end
+    elseif key==keys.q or key==keys.escape then return
+    elseif key==keys.enter and entries[selected] then
+      local full=fs.combine(path,entries[selected])
+      if fs.isDir(full) then path=full; selected=1
+      else
+        local h=fs.open(full,"r")
+        local data=h and h.readAll() or "[Unable to read file]"
+        if h then h.close() end
+        local lines={}
+        for line in (data.."\n"):gmatch("(.-)\n") do lines[#lines+1]=line end
+        local offset=1
+        while true do
+          if gfx then
+            frame("FILE VIEWER",C.cyan)
+            text(10,22,full,C.yellow)
+            local visible=math.max(1,math.floor((H-54)/9))
+            for row=1,visible do
+              local line=lines[offset+row-1]
+              if line then text(10,34+(row-1)*9,line:sub(1,math.floor((W-20)/4)),C.white) end
+            end
+            centered(H-22,"UP/DOWN: SCROLL  Q: CLOSE",C.white)
+          else
+            term.setBackgroundColor(C.black); term.setTextColor(C.white); term.clear(); term.setCursorPos(1,1)
+            print(full); print("")
+            for row=offset,math.min(#lines,offset+14) do print(lines[row]) end
+            print(""); print("Up/down: scroll | Q: close")
+          end
+          local _,vk=os.pullEvent("key")
+          if vk==keys.q or vk==keys.escape or vk==keys.enter then break
+          elseif vk==keys.down then offset=math.min(math.max(1,#lines-1),offset+1)
+          elseif vk==keys.up then offset=math.max(1,offset-1) end
+        end
+      end
+    end
+  end
+end
+
+local function settingsScreen(account,session)
+  while true do
+    if gfx then
+      frame("SYSTEM SETTINGS",C.cyan)
+      centered(27,"SYSTEM INFORMATION",C.white,2)
+      text(22,58,"USER: "..account.username,C.white)
+      text(22,72,"TYPE: "..account.type,C.white)
+      text(22,86,"DESKTOP: "..session.name,C.white)
+      text(22,100,"COMPUTER ID: "..tostring(os.getComputerID()),C.white)
+      text(22,114,"REGION: "..tostring(_G.NOVARIS.region or "UNKNOWN"),C.white)
+      text(22,128,"FREE MEMORY: "..tostring(math.floor(collectgarbage("count")*1024)).." BYTES",C.white)
+      centered(H-23,"PRESS Q OR ENTER TO RETURN",C.lightGray)
+    else
+      term.setBackgroundColor(C.black); term.setTextColor(C.white); term.clear(); term.setCursorPos(1,1)
+      print("Novaris System Settings"); print("")
+      print("User: "..account.username)
+      print("Account type: "..account.type)
+      print("Desktop: "..session.name)
+      print("Computer ID: "..tostring(os.getComputerID()))
+      print("Region: "..tostring(_G.NOVARIS.region or "Unknown"))
+      print("Lua heap estimate: "..tostring(math.floor(collectgarbage("count")*1024)).." bytes")
+      print(""); print("Press Q or Enter to return.")
+    end
+    local _,key=os.pullEvent("key")
+    if key==keys.q or key==keys.enter or key==keys.escape then return end
+  end
+end
+
 function UI.desktopLoop(account,session)
   local selected=1
   local apps={"FILES","TERMINAL","SETTINGS","LOG OUT"}
@@ -249,9 +347,10 @@ function UI.desktopLoop(account,session)
         if gfx then stopGraphics() end
         shell.run("/novaris/shell.lua")
         if gfx then startGraphics() end
-      elseif selected==1 or selected==3 then
-        if gfx then centered(H-48,selected==1 and "FILE BROWSER COMING SOON" or "SYSTEM SETTINGS COMING SOON",C.yellow); sleep(1)
-        else print(selected==1 and "File browser is not implemented yet." or "Settings are not implemented yet."); sleep(1) end
+      elseif selected==1 then
+        fileBrowser()
+      elseif selected==3 then
+        settingsScreen(account,session)
       end
     end
   end
