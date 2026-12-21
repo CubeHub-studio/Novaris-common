@@ -159,20 +159,30 @@ local function readPasswordText(username)
 end
 
 function UI.chooseBoot()
+  local items={"GRAPHICAL BOOT","TEXT ONLY BOOT","CRAFTOS SHELL"}
   local selected=1
   if startGraphics() then
     while true do
-      graphicalMenu("BOOT OPTIONS",{"GRAPHICAL BOOT","TEXT ONLY BOOT"},selected,"NOVARIS BOOT MANAGER")
+      graphicalMenu("BOOT OPTIONS",items,selected,"NOVARIS BOOT MANAGER")
       local event,a,b=pullInput()
       if event=="key" then
-        if a==keys.up or a==keys.down then selected=3-selected
+        if a==keys.up then selected=((selected-2)%#items)+1
+        elseif a==keys.down then selected=(selected%#items)+1
         elseif a==keys.enter then
-          if selected==1 then return true end
-          stopGraphics(); return false
+          if selected==1 then return "graphical" end
+          stopGraphics()
+          if selected==3 then return "craftos" end
+          return "text"
         end
       elseif event=="mouse" then
-        local hit=menuHit({"GRAPHICAL BOOT","TEXT ONLY BOOT"},a,b)
-        if hit then selected=hit; if hit==1 then return true else stopGraphics(); return false end end
+        local hit=menuHit(items,a,b)
+        if hit then
+          selected=hit
+          if hit==1 then return "graphical" end
+          stopGraphics()
+          if hit==3 then return "craftos" end
+          return "text"
+        end
       end
     end
   end
@@ -183,16 +193,20 @@ function UI.chooseBoot()
     print("")
     print((selected==1 and ">" or " ").."Graphical boot"..(selected==1 and "<" or ""))
     print((selected==2 and ">" or " ").."Text only boot"..(selected==2 and "<" or ""))
+    print((selected==3 and ">" or " ").."CraftOS shell"..(selected==3 and "<" or ""))
     print("")
     print("Use up/down arrow keys to move selection, enter to select.")
     local _,key=os.pullEvent("key")
-    if key==keys.up or key==keys.down then selected=3-selected
+    if key==keys.up then selected=((selected-2)%#items)+1
+    elseif key==keys.down then selected=(selected%#items)+1
     elseif key==keys.enter then
       if selected==1 then
         printError("CC: Graphics is not available. Install the CC: Graphics add-on to use graphical boot.")
         sleep(2)
+      elseif selected==3 then
+        return "craftos"
       else
-        return false
+        return "text"
       end
     end
   end
