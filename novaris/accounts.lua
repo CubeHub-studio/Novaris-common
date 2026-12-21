@@ -35,7 +35,6 @@ function M.list()
       out[#out + 1] = { username = account.username, type = account.type or "User" }
     end
   end
-  table.sort(out, function(a,b) return a.username:lower() < b.username:lower() end)
   return out
 end
 function M.get(name)
@@ -85,7 +84,7 @@ end
 function M.login()
   local users = M.list()
   if #users == 0 then error("No accounts are configured. Re-run first-time setup.") end
-  local selected = 1
+  local selected = #users
   local function draw()
     term.setBackgroundColor(colors.black); term.setTextColor(colors.white)
     term.clear(); term.setCursorPos(1,1)
