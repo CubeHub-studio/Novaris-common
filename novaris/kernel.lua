@@ -4,7 +4,15 @@ _G.NOVARIS = { name="Novaris", version=VERSION, platform="CC:Tweaked", root="/no
 local ui=dofile("/novaris/ui.lua")
 
 -- Select the interface before loading the operating environment.
-local graphical=ui.chooseBoot()
+local bootMode=ui.chooseBoot()
+if bootMode=="craftos" then
+  ui.disableGraphics()
+  term.setBackgroundColor(colors.black); term.setTextColor(colors.white)
+  term.clear(); term.setCursorPos(1,1)
+  print("Returning to CraftOS...")
+  return
+end
+local graphical=(bootMode=="graphical")
 if graphical then ui.disableGraphics() end
 
 term.setBackgroundColor(colors.black); term.setTextColor(colors.white)
