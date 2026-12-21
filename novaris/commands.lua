@@ -112,8 +112,31 @@ C.nova=function(a)
     if not C._sudo then print("nova: systemupdate requires sudo"); return end
     print("Checking for Novaris updates...")
     print("Launching the official Novaris installer...")
-    local ok=shell.run("wget","run","https://raw.githubusercontent.com/CubeHub-studio/Novaris-common/cctweaked-edition/install.lua")
-    if not ok then print("nova: update failed. Check HTTP settings and network access.") end
+    if not http or not http.get then
+      print("nova: HTTP API unavailable. Enable HTTP in the CC:Tweaked server config.")
+      return
+    end
+    local url="https://raw.githubusercontent.com/CubeHub-studio/Novaris-common/cctweaked-edition/install.lua"
+    local response,requestError=http.get(url)
+    if not response then
+      print("nova: unable to download installer: "..tostring(requestError))
+      return
+    end
+    local body=response.readAll()
+    local code=response.getResponseCode and response.getResponseCode() or 200
+    response.close()
+    if code<200 or code>=300 or not body or #body==0 then
+      print("nova: installer download failed (HTTP "..tostring(code)..")")
+      return
+    end
+    local installerPath="/novaris-update.lua"
+    local handle=fs.open(installerPath,"w")
+    if not handle then print("nova: cannot save installer"); return end
+    handle.write(body)
+    handle.close()
+    print("Installer downloaded. Starting update...")
+    local ran,err=pcall(dofile,installerPath)
+    if not ran then print("nova: installer error: "..tostring(err)) end
   else
     print("nova: unknown system command: "..tostring(sub))
     print("Use 'nova help' for available commands.")
