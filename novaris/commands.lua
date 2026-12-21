@@ -1,5 +1,5 @@
 -- Novaris Unix-inspired commands for CC:Tweaked
-local C={adminOnly={useradd=true,userdel=true,nova=true},_sudo=false}
+local C={adminOnly={useradd=true,userdel=true},_sudo=false}
 local function path(p,cwd,norm) return norm(p or cwd) end
 local function newPassword()
   local password
