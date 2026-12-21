@@ -12,8 +12,7 @@ G={"011","100","101","101","011"},H={"101","101","111","101","101"},
 I={"111","010","010","010","111"},J={"001","001","001","101","010"},
 K={"101","101","110","101","101"},L={"100","100","100","100","111"},
 M={"101","111","111","101","101"},N={"101","111","111","111","101"},
-O={"010","101","101","101","010"},P={"110","101","110","100","100"},
-Q={"010","101","101","111","011"},R={"110","101","110","101","101"},
+O={"010","101","101","101","010"},P={"110","101","110","100","100"},Q={"010","101","101","111","011"},R={"110","101","110","101","101"},
 S={"011","100","010","001","110"},T={"111","010","010","010","010"},
 U={"101","101","101","101","111"},V={"101","101","101","101","010"},
 W={"101","101","111","111","101"},X={"101","101","010","101","101"},
@@ -60,20 +59,21 @@ local function centered(y,s,color,scale)
   text(math.floor((W-width)/2),y,s,color,scale)
 end
 
--- CC:Tweaked mouse events report terminal-cell coordinates. Map them to pixels
--- for the CC: Graphics interface.
+-- CC:Tweaked mouse events use terminal-cell coordinates. Convert the cell
+-- centre into the active CC: Graphics pixel coordinate space.
+local function mouseToPixel(x,y)
+  local tw,th=term.getSize()
+  if tw and th and tw>0 and th>0 then
+    return math.floor((x-0.5)*W/tw),math.floor((y-0.5)*H/th)
+  end
+  return x,y
+end
 local function pullInput()
-  local event,button,x,y=os.pullEvent()
-  if event=="key" then return "key",button end
-  if event=="mouse_click" and button==1 then
-    if gfx then
-      local tw,th=term.getSize()
-      if tw>0 and th>0 then
-        x=math.floor((x-1)*W/tw + W/(tw*2))
-        y=math.floor((y-1)*H/th + H/(th*2))
-      end
-    end
-    return "mouse",x,y
+  local event,a,b=os.pullEvent()
+  if event=="key" then return "key",a end
+  if event=="mouse_click" and a==1 then
+    if gfx then b,a=mouseToPixel(b,a) end
+    return "mouse",a,b
   end
   return event
 end
@@ -386,6 +386,19 @@ end
 function UI.desktopLoop(account,session)
   local selected=1
   local apps={"FILES","TERMINAL","SETTINGS","LOG OUT"}
+  local function appAt(x,y)
+    local boxW=math.min(72,math.floor((W-30)/4))
+    local gap=10
+    local total=boxW*4+gap*3
+    local x0=math.floor((W-total)/2)
+    for i=1,#apps do
+      local left=x0+(i-1)*(boxW+gap)
+      -- Use the complete visible tile as the click target, including its
+      -- icon, label, and padding.
+      if x>=left and x<left+boxW and y>=76 and y<143 then return i end
+    end
+    return nil
+  end
   while true do
     if gfx then
       frame(session.name,C.cyan)
@@ -402,7 +415,7 @@ function UI.desktopLoop(account,session)
         fill(x+math.floor(boxW/2)-7,91,14,14,i==selected and C.white or C.cyan)
         text(x+5,117,label,i==selected and C.white or C.lightGray)
       end
-      centered(H-30,"LEFT/RIGHT: SELECT    ENTER: OPEN    Q: LOG OUT",C.white)
+      centered(H-30,"CLICK AN APP OR USE LEFT/RIGHT + ENTER",C.white)
     else
       term.setBackgroundColor(C.blue); term.setTextColor(C.white); term.clear(); term.setCursorPos(1,1)
       print("Novaris Desktop — "..session.name)
@@ -413,15 +426,15 @@ function UI.desktopLoop(account,session)
     end
     local event,a,b=pullInput()
     local key=event=="key" and a or nil
-    if event=="mouse" and gfx and b>=82 and b<137 then
-      local boxW=math.min(72,math.floor((W-30)/4)); local gap=10
-      local total=boxW*4+gap*3; local x0=math.floor((W-total)/2)
-      for i=1,#apps do local x=x0+(i-1)*(boxW+gap); if a>=x and a<x+boxW then selected=i; key=keys.enter; break end end
+    local clickedApp=nil
+    if event=="mouse" and gfx then
+      clickedApp=appAt(a,b)
+      if clickedApp then selected=clickedApp end
     end
     if key==keys.left then selected=((selected-2)%#apps)+1
     elseif key==keys.right then selected=(selected%#apps)+1
     elseif key==keys.q then return "logout"
-    elseif key==keys.enter then
+    elseif key==keys.enter or clickedApp then
       if selected==4 then return "logout"
       elseif selected==2 then
         local restoreGraphics=gfx
