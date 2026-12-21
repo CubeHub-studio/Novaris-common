@@ -59,6 +59,35 @@ local function centered(y,s,color,scale)
   local width=#tostring(s)*4*scale-scale
   text(math.floor((W-width)/2),y,s,color,scale)
 end
+
+-- CC:Tweaked mouse events report terminal-cell coordinates. Map them to pixels
+-- for the CC: Graphics interface.
+local function pullInput()
+  local event,a,b=os.pullEvent()
+  if event=="key" then return "key",a end
+  if event=="mouse_click" and a==1 then
+    if gfx then
+      local tw,th=term.getSize()
+      if tw>0 and th>0 then
+        b=math.floor((b-1)*W/tw + W/(tw*2))
+        a=math.floor((a-1)*H/th + H/(th*2))
+      end
+    end
+    return "mouse",b,a
+  end
+  return event
+end
+
+local function menuHit(items,x,y)
+  local boxW=math.min(W-24,220)
+  local boxX=math.floor((W-boxW)/2)
+  local boxY=math.floor(H/2)-math.floor(#items*24/2)
+  if x<boxX or x>=boxX+boxW then return nil end
+  for i=1,#items do
+    local top=boxY+5+(i-1)*24
+    if y>=top and y<top+20 then return i end
+  end
+end
 local function startGraphics()
   if not (term and term.setGraphicsMode and term.setPixel and term.drawPixels and term.getSize) then return false end
   local ok=pcall(function()
@@ -134,11 +163,16 @@ function UI.chooseBoot()
   if startGraphics() then
     while true do
       graphicalMenu("BOOT OPTIONS",{"GRAPHICAL BOOT","TEXT ONLY BOOT"},selected,"NOVARIS BOOT MANAGER")
-      local _,key=os.pullEvent("key")
-      if key==keys.up or key==keys.down then selected=3-selected
-      elseif key==keys.enter then
-        if selected==1 then return true end
-        stopGraphics(); return false
+      local event,a,b=pullInput()
+      if event=="key" then
+        if a==keys.up or a==keys.down then selected=3-selected
+        elseif a==keys.enter then
+          if selected==1 then return true end
+          stopGraphics(); return false
+        end
+      elseif event=="mouse" then
+        local hit=menuHit({"GRAPHICAL BOOT","TEXT ONLY BOOT"},a,b)
+        if hit then selected=hit; if hit==1 then return true else stopGraphics(); return false end end
       end
     end
   end
@@ -185,7 +219,14 @@ function UI.login(accounts)
       for i,u in ipairs(users) do print((i==selected and ">>> " or "    ")..u.username.." ("..(u.type=="Admin" and "SU/Admin" or "User")..")"..(i==selected and " <<<" or "")) end
       print(""); print("Use up/down keys to move selection, enter to select.")
     end
-    local _,key=os.pullEvent("key")
+    local event,a,b=pullInput()
+    local key=event=="key" and a or nil
+    if event=="mouse" and gfx then
+      local y0=math.floor(H/2)-math.floor(#users*23/2)
+      if a>=35 and a<=W-35 then
+        for i=1,#users do local y=y0+(i-1)*23; if b>=y-3 and b<y+16 then selected=i; break end end
+      end
+    end
     if key==keys.up then selected=((selected-2)%#users)+1
     elseif key==keys.down then selected=(selected%#users)+1
     elseif key==keys.enter then
@@ -211,7 +252,9 @@ function UI.chooseSession(sessions)
       for i,s in ipairs(sessions) do print((i==selected and ">" or " ")..s.name) end
       print(""); print("Use up/down arrow keys to move selection, enter to select.")
     end
-    local _,key=os.pullEvent("key")
+    local event,a,b=pullInput()
+    local key=event=="key" and a or nil
+    if event=="mouse" and gfx then local hit=menuHit(names,a,b); if hit then return sessions[hit] end end
     if key==keys.up then selected=((selected-2)%#sessions)+1
     elseif key==keys.down then selected=(selected%#sessions)+1
     elseif key==keys.enter then return sessions[selected] end
@@ -311,8 +354,9 @@ local function settingsScreen(account,session)
       print("Lua heap estimate: "..tostring(math.floor(collectgarbage("count")*1024)).." bytes")
       print(""); print("Press Q or Enter to return.")
     end
-    local _,key=os.pullEvent("key")
-    if key==keys.q or key==keys.enter or key==keys.escape then return end
+    local event,key=pullInput()
+    if event=="key" and (key==keys.q or key==keys.enter or key==keys.escape) then return
+    elseif event=="mouse" and gfx then return end
   end
 end
 
@@ -344,7 +388,13 @@ function UI.desktopLoop(account,session)
       for i,label in ipairs(apps) do print((i==selected and "> " or "  ")..label) end
       print(""); print("Left/right: select | Enter: open | Q: log out")
     end
-    local _,key=os.pullEvent("key")
+    local event,a,b=pullInput()
+    local key=event=="key" and a or nil
+    if event=="mouse" and gfx and b>=82 and b<137 then
+      local boxW=math.min(72,math.floor((W-30)/4)); local gap=10
+      local total=boxW*4+gap*3; local x0=math.floor((W-total)/2)
+      for i=1,#apps do local x=x0+(i-1)*(boxW+gap); if a>=x and a<x+boxW then selected=i; key=keys.enter; break end end
+    end
     if key==keys.left then selected=((selected-2)%#apps)+1
     elseif key==keys.right then selected=(selected%#apps)+1
     elseif key==keys.q then return "logout"
