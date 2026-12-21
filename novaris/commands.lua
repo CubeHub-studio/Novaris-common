@@ -1,5 +1,5 @@
 -- Novaris Unix-inspired commands for CC:Tweaked
-local C={adminOnly={useradd=true,userdel=true}}
+local C={adminOnly={useradd=true,userdel=true,nova=true},_sudo=false}
 local function path(p,cwd,norm) return norm(p or cwd) end
 local function newPassword()
   local password
@@ -82,6 +82,43 @@ C.users=function()
     print(u.username.." ("..(u.type=="Admin" and "SU/Admin" or "User")..")")
   end
 end
+C.sudo=function(a,cwd,norm)
+  if #a==0 then print("Usage: sudo COMMAND [ARGUMENTS...]"); return end
+  local current=_G.NOVARIS.account
+  if current.type~="Admin" then print("sudo: this account is not permitted to elevate privileges"); return end
+  write("[sudo] password for "..current.username..": ")
+  local password=read("*"); print("")
+  if not dofile("/novaris/accounts.lua").verify(current.username,password) then
+    print("sudo: authentication failed"); return
+  end
+  local command=table.remove(a,1)
+  if command=="sudo" then print("sudo: nested sudo is not supported"); return end
+  if not C[command] then print("sudo: "..tostring(command)..": command not found"); return end
+  local previous=C._sudo
+  C._sudo=true
+  local ok,err=pcall(C[command],a,cwd,norm)
+  C._sudo=previous
+  if not ok then print("sudo: "..tostring(err)) end
+end
+C.nova=function(a)
+  local sub=a[1]
+  if sub=="help" or not sub then
+    print("Nova system commands:")
+    print("  nova version       Show Novaris version")
+    print("  sudo nova systemupdate  Update Novaris")
+  elseif sub=="version" then
+    print("Novaris "..tostring(_G.NOVARIS.version).." ("..tostring(_G.NOVARIS.platform)..")")
+  elseif sub=="systemupdate" then
+    if not C._sudo then print("nova: systemupdate requires sudo"); return end
+    print("Checking for Novaris updates...")
+    print("Launching the official Novaris installer...")
+    local ok=shell.run("wget","run","https://raw.githubusercontent.com/CubeHub-studio/Novaris-common/cctweaked-edition/install.lua")
+    if not ok then print("nova: update failed. Check HTTP settings and network access.") end
+  else
+    print("nova: unknown system command: "..tostring(sub))
+    print("Use 'nova help' for available commands.")
+  end
+end
 C.useradd=function(a)
   if not a[1] then print("Usage: useradd USERNAME [User|Admin]"); return end
   local kind=a[2] or "User"
@@ -99,7 +136,7 @@ end
 C.passwd=function(a)
   local current=_G.NOVARIS.account
   local target=a[1] or current.username
-  if target~=current.username and current.type~="Admin" then print("passwd: permission denied"); return end
+  if target~=current.username and (current.type~="Admin" or not C._sudo) then print("passwd: changing another account password requires sudo"); return end
   if not dofile("/novaris/accounts.lua").get(target) then print("passwd: account not found"); return end
   local password=newPassword()
   local ok,err=dofile("/novaris/accounts.lua").setPassword(target,password); password=nil
@@ -107,7 +144,7 @@ C.passwd=function(a)
 end
 C.man=function(a)
   if not a[1] then print("Usage: man COMMAND"); return end
-  local descriptions={ls="List files and directories",cd="Change directory",pwd="Print working directory",cat="Display a text file",mkdir="Create a directory",touch="Create an empty file",rm="Delete a path",cp="Copy a file",mv="Move or rename a path",echo="Print text",uname="Show system information",free="Show computer information",df="Show filesystem capacity",reboot="Restart the computer",shutdown="Shut down the computer",whoami="Display the current account",id="Display account identity",users="List accounts",useradd="Create an account (Admin only)",userdel="Delete an account (Admin only)",passwd="Change an account password"}
+  local descriptions={ls="List files and directories",cd="Change directory",pwd="Print working directory",cat="Display a text file",mkdir="Create a directory",touch="Create an empty file",rm="Delete a path",cp="Copy a file",mv="Move or rename a path",echo="Print text",uname="Show system information",free="Show computer information",df="Show filesystem capacity",reboot="Restart the computer",shutdown="Shut down the computer",whoami="Display the current account",id="Display account identity",users="List accounts",sudo="Run a command with Admin privileges",nova="Novaris system management",useradd="Create an account (requires sudo)",userdel="Delete an account (requires sudo)",passwd="Change an account password"}
   print(descriptions[a[1]] or "No manual entry for "..a[1])
 end
 return C
