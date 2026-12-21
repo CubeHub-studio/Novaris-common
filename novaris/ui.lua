@@ -351,9 +351,10 @@ function UI.desktopLoop(account,session)
     elseif key==keys.enter then
       if selected==4 then return "logout"
       elseif selected==2 then
-        if gfx then stopGraphics() end
+        local restoreGraphics=gfx
+        if restoreGraphics then stopGraphics() end
         shell.run("/novaris/shell.lua")
-        if gfx then startGraphics() end
+        if restoreGraphics then startGraphics() end
       elseif selected==1 then
         fileBrowser()
       elseif selected==3 then
