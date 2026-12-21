@@ -1,92 +1,113 @@
--- Novaris Unix-inspired command set for CC:Tweaked
-local C = {}
-local function path(p, cwd, norm) return norm(p or cwd) end
-C.ls = function(a, cwd, norm)
-  local p = path(a[1], cwd, norm)
-  if not fs.exists(p) then print("ls: cannot access '" .. p .. "'"); return end
+-- Novaris Unix-inspired commands for CC:Tweaked
+local C={adminOnly={useradd=true,userdel=true}}
+local function path(p,cwd,norm) return norm(p or cwd) end
+local function newPassword()
+  local password
+  while true do
+    write("New password (hidden): "); password=read("*"); print("")
+    write("Confirm password: "); local confirm=read("*"); print("")
+    if password=="" then print("Password cannot be empty.")
+    elseif password~=confirm then print("Passwords do not match.")
+    else return password end
+  end
+end
+C.ls=function(a,cwd,norm)
+  local p=path(a[1],cwd,norm)
+  if not fs.exists(p) then print("ls: cannot access '"..p.."'"); return end
   if not fs.isDir(p) then print(fs.getName(p)); return end
-  local list = fs.list(p); table.sort(list)
-  for _, name in ipairs(list) do
-    local full = fs.combine(p, name)
+  local list=fs.list(p); table.sort(list)
+  for _,name in ipairs(list) do local full=fs.combine(p,name)
     if fs.isDir(full) then term.setTextColor(colors.cyan) else term.setTextColor(colors.white) end
-    print(name .. (fs.isDir(full) and "/" or ""))
+    print(name..(fs.isDir(full) and "/" or ""))
   end
   term.setTextColor(colors.white)
 end
-C.cat = function(a, cwd, norm)
+C.cat=function(a,cwd,norm)
   if not a[1] then print("Usage: cat FILE"); return end
-  local p = norm(a[1]); if not fs.exists(p) or fs.isDir(p) then print("cat: cannot read " .. p); return end
-  local h = fs.open(p, "r"); print(h.readAll()); h.close()
+  local p=norm(a[1]); if not fs.exists(p) or fs.isDir(p) then print("cat: cannot read "..p); return end
+  local h=fs.open(p,"r"); print(h.readAll()); h.close()
 end
-C.mkdir = function(a, cwd, norm)
+C.mkdir=function(a,cwd,norm)
   if not a[1] then print("Usage: mkdir DIRECTORY"); return end
-  local p = norm(a[1]); if fs.exists(p) then print("mkdir: already exists: " .. p) else fs.makeDir(p) end
+  local p=norm(a[1]); if fs.exists(p) then print("mkdir: already exists: "..p) else fs.makeDir(p) end
 end
-C.touch = function(a, cwd, norm)
+C.touch=function(a,cwd,norm)
   if not a[1] then print("Usage: touch FILE"); return end
-  local p = norm(a[1]); if not fs.exists(p) then local h = fs.open(p, "w"); h.close() end
+  local p=norm(a[1]); if not fs.exists(p) then local h=fs.open(p,"w"); h.close() end
 end
-C.rm = function(a, cwd, norm)
+C.rm=function(a,cwd,norm)
   if not a[1] then print("Usage: rm PATH"); return end
-  local p = norm(a[1]); if p == "/" or p == "/startup.lua" or p == "/novaris" then print("rm: refusing protected path"); return end
-  if not fs.exists(p) then print("rm: no such file: " .. p); return end
+  local p=norm(a[1]); if p=="/" or p=="/startup.lua" or p=="/novaris" then print("rm: refusing protected path"); return end
+  if not fs.exists(p) then print("rm: no such file: "..p); return end
   fs.delete(p)
 end
-C.cp = function(a, cwd, norm)
+C.cp=function(a,cwd,norm)
   if not a[2] then print("Usage: cp SOURCE DEST"); return end
-  local src, dst = norm(a[1]), norm(a[2])
+  local src,dst=norm(a[1]),norm(a[2])
   if not fs.exists(src) or fs.isDir(src) then print("cp: source must be a file"); return end
-  if fs.exists(dst) and fs.isDir(dst) then dst = fs.combine(dst, fs.getName(src)) end
-  local input, output = fs.open(src, "r"), fs.open(dst, "w")
+  if fs.exists(dst) and fs.isDir(dst) then dst=fs.combine(dst,fs.getName(src)) end
+  local input,output=fs.open(src,"r"),fs.open(dst,"w")
   if not input or not output then print("cp: unable to open file"); if input then input.close() end; if output then output.close() end; return end
   output.write(input.readAll()); input.close(); output.close()
 end
-C.mv = function(a, cwd, norm)
+C.mv=function(a,cwd,norm)
   if not a[2] then print("Usage: mv SOURCE DEST"); return end
-  local src, dst = norm(a[1]), norm(a[2])
-  if not fs.exists(src) then print("mv: source not found"); return end
-  if fs.exists(dst) and fs.isDir(dst) then dst = fs.combine(dst, fs.getName(src)) end
-  fs.move(src, dst)
+  local src,dst=norm(a[1]),norm(a[2]); if not fs.exists(src) then print("mv: source not found"); return end
+  if fs.exists(dst) and fs.isDir(dst) then dst=fs.combine(dst,fs.getName(src)) end
+  fs.move(src,dst)
 end
-C.echo = function(a) print(table.concat(a, " ")) end
-C.whoami = function() print((_G.NOVARIS.account and _G.NOVARIS.account.username) or "admin") end
-C.id = function() local a = _G.NOVARIS.account or {}; print("uid=0(" .. (a.username or "admin") .. ") gid=0(Admin) groups=0(Admin)") end
-C.uname = function(a)
-  if a[1] == "-a" then print("Novaris novaris 0.1.0-alpha CC:Tweaked Lua") else print("Novaris") end
+C.echo=function(a) print(table.concat(a," ")) end
+C.whoami=function() print(_G.NOVARIS.account.username) end
+C.id=function() local a=_G.NOVARIS.account; print("uid="..(a.type=="Admin" and "0" or "1000").."("..a.username..") gid="..(a.type=="Admin" and "0(Admin)" or "1000(User)")) end
+C.uname=function(a) if a[1]=="-a" then print("Novaris novaris 0.1.0-alpha CC:Tweaked Lua") else print("Novaris") end end
+C.hostname=function() print("novaris") end
+C.date=function() print(os.date("%c")) end
+C.free=function()
+  print("Computer ID: "..tostring(os.getComputerID()))
+  print("Computer label: "..tostring(os.getComputerLabel() or "novaris"))
+  print("Free memory: "..tostring(math.floor(collectgarbage("count")*1024)).." bytes (Lua heap estimate)")
 end
-C.hostname = function() print("novaris") end
-C.date = function() print(os.date("%c")) end
-C.free = function()
-  print("Computer ID: " .. tostring(os.getComputerID()))
-  print("Computer label: " .. tostring(os.getComputerLabel() or "novaris"))
-  print("Free memory: " .. tostring(math.floor(collectgarbage("count") * 1024)) .. " bytes (Lua heap estimate)")
-end
-C.df = function()
-  print("Filesystem   Capacity   Free")
-  print("CC:Tweaked   " .. tostring(fs.getCapacity("/") or "unknown") .. "   " .. tostring(fs.getFreeSpace("/") or "unlimited"))
-end
-C.rmdir = function(a, cwd, norm)
+C.df=function() print("Filesystem   Capacity   Free"); print("CC:Tweaked   "..tostring(fs.getCapacity("/") or "unknown").."   "..tostring(fs.getFreeSpace("/") or "unlimited")) end
+C.rmdir=function(a,cwd,norm)
   if not a[1] then print("Usage: rmdir DIRECTORY"); return end
-  local p = norm(a[1])
-  if not fs.isDir(p) then print("rmdir: not a directory"); return end
-  if #fs.list(p) > 0 then print("rmdir: directory not empty"); return end
+  local p=norm(a[1]); if not fs.isDir(p) then print("rmdir: not a directory"); return end
+  if #fs.list(p)>0 then print("rmdir: directory not empty"); return end
   fs.delete(p)
 end
-C.reboot = function() os.reboot() end
-C.shutdown = function() os.shutdown() end
-C.label = function(a)
-  if not a[1] then print(os.getComputerLabel() or "novaris") else os.setComputerLabel(table.concat(a, " ")) end
+C.reboot=function() os.reboot() end
+C.shutdown=function() os.shutdown() end
+C.label=function(a) if not a[1] then print(os.getComputerLabel() or "novaris") else os.setComputerLabel(table.concat(a," ")) end end
+C.users=function()
+  for _,u in ipairs(dofile("/novaris/accounts.lua").list()) do
+    print(u.username.." ("..(u.type=="Admin" and "SU/Admin" or "User")..")")
+  end
 end
-C.man = function(a)
+C.useradd=function(a)
+  if not a[1] then print("Usage: useradd USERNAME [User|Admin]"); return end
+  local kind=a[2] or "User"
+  if kind:lower()=="admin" then kind="Admin" elseif kind:lower()=="user" then kind="User" else print("useradd: type must be User or Admin"); return end
+  write("Create password for "..a[1]..": "); local password=newPassword()
+  local ok,err=dofile("/novaris/accounts.lua").create(a[1],kind,password); password=nil
+  if ok then print("Account created: "..a[1].." ("..kind..")") else print("useradd: "..tostring(err)) end
+end
+C.userdel=function(a)
+  if not a[1] then print("Usage: userdel USERNAME"); return end
+  if a[1]==_G.NOVARIS.account.username then print("userdel: cannot delete the currently signed-in account"); return end
+  local ok,err=dofile("/novaris/accounts.lua").remove(a[1])
+  if ok then print("Account deleted: "..a[1]) else print("userdel: "..tostring(err)) end
+end
+C.passwd=function(a)
+  local current=_G.NOVARIS.account
+  local target=a[1] or current.username
+  if target~=current.username and current.type~="Admin" then print("passwd: permission denied"); return end
+  if not dofile("/novaris/accounts.lua").get(target) then print("passwd: account not found"); return end
+  local password=newPassword()
+  local ok,err=dofile("/novaris/accounts.lua").setPassword(target,password); password=nil
+  if ok then print("Password updated for "..target) else print("passwd: "..tostring(err)) end
+end
+C.man=function(a)
   if not a[1] then print("Usage: man COMMAND"); return end
-  local descriptions = {
-    ls="List files and directories", cd="Change directory", pwd="Print working directory",
-    cat="Display a text file", mkdir="Create a directory", touch="Create an empty file",
-    rm="Delete a file or directory", cp="Copy a file", mv="Move or rename a path",
-    echo="Print text", uname="Show Novaris system information", free="Show computer information",
-    df="Show filesystem capacity", reboot="Restart the computer", shutdown="Shut down the computer",
-    whoami="Display the current account", id="Display account identity"
-  }
-  print(descriptions[a[1]] or "No manual entry for " .. a[1])
+  local descriptions={ls="List files and directories",cd="Change directory",pwd="Print working directory",cat="Display a text file",mkdir="Create a directory",touch="Create an empty file",rm="Delete a path",cp="Copy a file",mv="Move or rename a path",echo="Print text",uname="Show system information",free="Show computer information",df="Show filesystem capacity",reboot="Restart the computer",shutdown="Shut down the computer",whoami="Display the current account",id="Display account identity",users="List accounts",useradd="Create an account (Admin only)",userdel="Delete an account (Admin only)",passwd="Change an account password"}
+  print(descriptions[a[1]] or "No manual entry for "..a[1])
 end
 return C
