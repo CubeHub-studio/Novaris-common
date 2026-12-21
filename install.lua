@@ -6,6 +6,7 @@ local files = {
   "startup.lua",
   "novaris/kernel.lua",
   "novaris/firstboot.lua",
+  "novaris/accounts.lua",
   "novaris/shell.lua",
   "novaris/commands.lua",
   "novaris/os-release"
