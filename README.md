@@ -1,3 +1,5 @@
+<img width="1536" height="1024" alt="image" src="https://github.com/user-attachments/assets/c72c9b18-2c35-4fff-b8f2-3d3fc865097e" />
+
 # Novaris for Termux
 
 Novaris for Termux is an ARM64 Linux userspace distribution that runs inside Android through Termux. It has its own root filesystem, statically linked BusyBox build, startup script, release metadata, and configuration. It does not use Debian, Ubuntu, Alpine, proot-distro, or another distribution as its runtime base.
