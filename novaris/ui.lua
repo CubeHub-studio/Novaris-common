@@ -63,17 +63,17 @@ end
 -- CC:Tweaked mouse events report terminal-cell coordinates. Map them to pixels
 -- for the CC: Graphics interface.
 local function pullInput()
-  local event,a,b=os.pullEvent()
-  if event=="key" then return "key",a end
-  if event=="mouse_click" and a==1 then
+  local event,button,x,y=os.pullEvent()
+  if event=="key" then return "key",button end
+  if event=="mouse_click" and button==1 then
     if gfx then
       local tw,th=term.getSize()
       if tw>0 and th>0 then
-        b=math.floor((b-1)*W/tw + W/(tw*2))
-        a=math.floor((a-1)*H/th + H/(th*2))
+        x=math.floor((x-1)*W/tw + W/(tw*2))
+        y=math.floor((y-1)*H/th + H/(th*2))
       end
     end
-    return "mouse",b,a
+    return "mouse",x,y
   end
   return event
 end
@@ -289,7 +289,16 @@ local function fileBrowser()
       for i,name in ipairs(entries) do print((i==selected and "> " or "  ")..name..(fs.isDir(fs.combine(path,name)) and "/" or "")) end
       print(""); print("Up/down: move | Enter: open | Backspace: up | Q: close")
     end
-    local _,key=os.pullEvent("key")
+    local event,a,b=pullInput()
+    local key=event=="key" and a or nil
+    if event=="mouse" and gfx then
+      local visible=math.max(1,math.floor((H-58)/12))
+      local first=math.max(1,math.min(selected-math.floor(visible/2),#entries-visible+1))
+      if a>=8 and a<=W-8 and b>=38 and b<38+visible*12 then
+        local index=first+math.floor((b-38)/12)
+        if entries[index] then selected=index; key=keys.enter end
+      end
+    end
     if key==keys.up and #entries>0 then selected=((selected-2)%#entries)+1
     elseif key==keys.down and #entries>0 then selected=(selected%#entries)+1
     elseif key==keys.backspace then
