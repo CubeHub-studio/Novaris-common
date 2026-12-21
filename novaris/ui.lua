@@ -153,7 +153,14 @@ function UI.chooseBoot()
     print("Use up/down arrow keys to move selection, enter to select.")
     local _,key=os.pullEvent("key")
     if key==keys.up or key==keys.down then selected=3-selected
-    elseif key==keys.enter then return false end
+    elseif key==keys.enter then
+      if selected==1 then
+        printError("CC: Graphics is not available. Install the CC: Graphics add-on to use graphical boot.")
+        sleep(2)
+      else
+        return false
+      end
+    end
   end
 end
 
