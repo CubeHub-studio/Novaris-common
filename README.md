@@ -1,3 +1,5 @@
+<img width="1536" height="1024" alt="image" src="https://github.com/user-attachments/assets/c72c9b18-2c35-4fff-b8f2-3d3fc865097e" />
+
 # Novaris
 
 **Novaris 1.0.0-alpha** is an experimental x86_64 Linux distribution. Its initial userspace is built from a minimal Debian Bookworm package base with Novaris-specific boot policy, setup, account conventions, and system tooling.
