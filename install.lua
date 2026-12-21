@@ -5,6 +5,7 @@ local ROOT = "/novaris"
 local files = {
   "startup.lua",
   "novaris/kernel.lua",
+  "novaris/firstboot.lua",
   "novaris/shell.lua",
   "novaris/commands.lua",
   "novaris/os-release"

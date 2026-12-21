@@ -2,6 +2,7 @@
 local commands = dofile("/novaris/commands.lua")
 local cwd = "/"
 local running = true
+local account = (_G.NOVARIS and _G.NOVARIS.account) or { username = "admin", type = "Admin" }
 local function normalize(path)
   if not path or path == "" then return cwd end
   if path:sub(1, 1) ~= "/" then path = cwd .. "/" .. path end
@@ -30,15 +31,14 @@ local function tokenize(line)
   return out
 end
 local function prompt()
-  local label = cwd == "/" and "/" or cwd
   term.setTextColor(colors.lime)
-  write("root@novaris")
+  write(account.username)
   term.setTextColor(colors.white)
-  write(":")
-  term.setTextColor(colors.cyan)
-  write(label)
+  write("@")
+  term.setTextColor(colors.yellow)
+  write(account.type)
   term.setTextColor(colors.white)
-  write(" # ")
+  write("-$ ")
 end
 while running do
   prompt()

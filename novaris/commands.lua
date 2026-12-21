@@ -49,7 +49,8 @@ C.mv = function(a, cwd, norm)
   fs.move(src, dst)
 end
 C.echo = function(a) print(table.concat(a, " ")) end
-C.whoami = function() print("root") end
+C.whoami = function() print((_G.NOVARIS.account and _G.NOVARIS.account.username) or "admin") end
+C.id = function() local a = _G.NOVARIS.account or {}; print("uid=0(" .. (a.username or "admin") .. ") gid=0(Admin) groups=0(Admin)") end
 C.uname = function(a)
   if a[1] == "-a" then print("Novaris novaris 0.1.0-alpha CC:Tweaked Lua") else print("Novaris") end
 end
@@ -83,7 +84,8 @@ C.man = function(a)
     cat="Display a text file", mkdir="Create a directory", touch="Create an empty file",
     rm="Delete a file or directory", cp="Copy a file", mv="Move or rename a path",
     echo="Print text", uname="Show Novaris system information", free="Show computer information",
-    df="Show filesystem capacity", reboot="Restart the computer", shutdown="Shut down the computer"
+    df="Show filesystem capacity", reboot="Restart the computer", shutdown="Shut down the computer",
+    whoami="Display the current account", id="Display account identity"
   }
   print(descriptions[a[1]] or "No manual entry for " .. a[1])
 end
