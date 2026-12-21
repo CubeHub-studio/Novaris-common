@@ -46,12 +46,12 @@ while running do
     elseif name=="pwd" then print(cwd)
     elseif name=="help" then
       print("Novaris commands:")
-      local names={}; for k in pairs(commands) do if k~="adminOnly" then names[#names+1]=k end end
+      local names={}; for k in pairs(commands) do if k~="adminOnly" and k~="_sudo" then names[#names+1]=k end end
       table.sort(names); print(table.concat(names,"  "))
       print("Built-ins: cd, clear, exit, help, pwd")
     elseif commands[name] then
-      if commands.adminOnly[name] and account.type~="Admin" then
-        print(name..": permission denied (Admin account required)")
+      if commands.adminOnly[name] and not commands._sudo then
+        print(name..": permission denied. Run it with sudo.")
       else
         local ok,err=pcall(commands[name],args,cwd,normalize)
         if not ok then print(name..": "..tostring(err)) end
