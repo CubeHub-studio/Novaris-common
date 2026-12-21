@@ -412,8 +412,16 @@ function UI.desktopLoop(account,session)
       elseif selected==2 then
         local restoreGraphics=gfx
         if restoreGraphics then stopGraphics() end
-        shell.run("/novaris/shell.lua")
+        local terminalOK,terminalError=pcall(dofile,"/novaris/shell.lua")
         if restoreGraphics then startGraphics() end
+        if not terminalOK then
+          term.setTextColor(colors.red)
+          print("Terminal error: "..tostring(terminalError))
+          term.setTextColor(colors.white)
+          print("Press any key to return to the desktop.")
+          os.pullEvent("key")
+          if restoreGraphics then startGraphics() end
+        end
       elseif selected==1 then
         fileBrowser()
       elseif selected==3 then
