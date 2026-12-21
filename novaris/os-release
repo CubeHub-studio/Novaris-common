@@ -1,0 +1,4 @@
+NAME="Novaris CC"
+VERSION="0.1.0-alpha"
+ID=novaris
+PLATFORM=cc-tweaked
