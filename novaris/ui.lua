@@ -1,0 +1,263 @@
+-- Novaris graphical interface for CC: Graphics (with text fallback).
+local UI = {}
+local gfx = false
+local W, H = 0, 0
+local C = colors
+
+local FONT = {
+A={"010","101","111","101","101"},B={"110","101","110","101","110"},
+C={"011","100","100","100","011"},D={"110","101","101","101","110"},
+E={"111","100","110","100","111"},F={"111","100","110","100","100"},
+G={"011","100","101","101","011"},H={"101","101","111","101","101"},
+I={"111","010","010","010","111"},J={"001","001","001","101","010"},
+K={"101","101","110","101","101"},L={"100","100","100","100","111"},
+M={"101","111","111","101","101"},N={"101","111","111","111","101"},
+O={"010","101","101","101","010"},P={"110","101","110","100","100"},
+Q={"010","101","101","111","011"},R={"110","101","110","101","101"},
+S={"011","100","010","001","110"},T={"111","010","010","010","010"},
+U={"101","101","101","101","111"},V={"101","101","101","101","010"},
+W={"101","101","111","111","101"},X={"101","101","010","101","101"},
+Y={"101","101","010","010","010"},Z={"111","001","010","100","111"},
+["0"]={"111","101","101","101","111"},["1"]={"010","110","010","010","111"},
+["2"]={"110","001","010","100","111"},["3"]={"110","001","010","001","110"},
+["4"]={"101","101","111","001","001"},["5"]={"111","100","110","001","110"},
+["6"]={"011","100","110","101","010"},["7"]={"111","001","010","010","010"},
+["8"]={"010","101","010","101","010"},["9"]={"010","101","011","001","110"},
+["-"]={"000","000","111","000","000"},["_"]={"000","000","000","000","111"},
+["."]={"000","000","000","000","010"},[":"]={"000","010","000","010","000"},
+["/"]={"001","001","010","100","100"},["("]={"001","010","010","010","001"},
+[")"]={"100","010","010","010","100"},["?"]={"110","001","010","000","010"},
+["!"]={"010","010","010","000","010"},[" "]={"000","000","000","000","000"},
+["<"]={"001","010","100","010","001"},[">"]={"100","010","001","010","100"},
+["="]={"000","111","000","111","000"},["+"]={"000","010","111","010","000"},
+["'"]={"010","010","000","000","000"},["@"]={"111","101","111","100","011"}
+}
+
+local function pixel(x,y,color)
+  if x>=0 and y>=0 and x<W and y<H then term.setPixel(x,y,color) end
+end
+local function fill(x,y,w,h,color)
+  x=math.max(0,math.floor(x)); y=math.max(0,math.floor(y))
+  w=math.max(0,math.min(W-x,math.floor(w))); h=math.max(0,math.min(H-y,math.floor(h)))
+  if w>0 and h>0 then term.drawPixels(x,y,color,w,h) end
+end
+local function text(x,y,s,color,scale)
+  scale=scale or 1
+  s=tostring(s):upper()
+  for i=1,#s do
+    local glyph=FONT[s:sub(i,i)] or FONT["?"]
+    for gy=1,5 do
+      local row=glyph[gy]
+      for gx=1,3 do
+        if row:sub(gx,gx)=="1" then fill(x+(i-1)*4*scale+(gx-1)*scale,y+(gy-1)*scale,scale,scale,color) end
+      end
+    end
+  end
+end
+local function centered(y,s,color,scale)
+  scale=scale or 1
+  local width=#tostring(s)*4*scale-scale
+  text(math.floor((W-width)/2),y,s,color,scale)
+end
+local function startGraphics()
+  if not (term and term.setGraphicsMode and term.setPixel and term.drawPixels and term.getSize) then return false end
+  local ok=pcall(function()
+    term.setGraphicsMode(1)
+    W,H=term.getSize(1)
+    if not W or not H or W<40 or H<30 then error("graphics surface too small") end
+    term.clear()
+  end)
+  gfx=ok
+  return ok
+end
+local function stopGraphics()
+  if gfx then pcall(term.setGraphicsMode,0) end
+  gfx=false
+  term.setBackgroundColor(C.black); term.setTextColor(C.white)
+  term.clear(); term.setCursorPos(1,1)
+end
+local function frame(title,accent)
+  fill(0,0,W,H,C.black)
+  fill(0,0,W,13,C.gray)
+  text(7,4,"NOVARIS",C.white,1)
+  text(W-#title*4-8,4,title,C.white,1)
+  fill(0,H-10,W,10,C.gray)
+  fill(0,H-10,3,10,accent or C.cyan)
+  text(7,H-8,"NOVARIS CC 0.1.0-ALPHA",C.white,1)
+end
+local function graphicalMenu(title,items,selected,subtitle)
+  frame(title,C.cyan)
+  centered(29,subtitle or "SELECT AN OPTION",C.lightGray,1)
+  local boxW=math.min(W-24,220)
+  local boxX=math.floor((W-boxW)/2)
+  local boxY=math.floor(H/2)-math.floor(#items*24/2)
+  fill(boxX,boxY,boxW,#items*24+10,C.gray)
+  for i,item in ipairs(items) do
+    local y=boxY+5+(i-1)*24
+    if i==selected then
+      fill(boxX+4,y,boxW-8,20,C.blue)
+      text(boxX+12,y+7,">",C.white,1)
+      text(boxX+24,y+7,item,C.white,1)
+    else
+      text(boxX+12,y+7,item,C.lightGray,1)
+    end
+  end
+  centered(H-29,"UP/DOWN: MOVE    ENTER: SELECT",C.white,1)
+end
+local function readPasswordGraphical(username)
+  local value=""
+  while true do
+    frame("SIGN IN",C.cyan)
+    centered(35,"WELCOME BACK",C.white,2)
+    centered(66,username,C.yellow,2)
+    centered(96,"ENTER PASSWORD",C.lightGray,1)
+    local bw=math.min(W-40,180); local bx=math.floor((W-bw)/2)
+    fill(bx,111,bw,20,C.gray)
+    text(bx+8,118,string.rep("*",math.min(#value,35)),C.white,1)
+    centered(145,"ENTER: CONTINUE   BACKSPACE: DELETE",C.lightGray,1)
+    local e,k=os.pullEvent()
+    if e=="char" then value=value..k
+    elseif e=="key" then
+      if k==keys.enter then return value
+      elseif k==keys.backspace then value=value:sub(1,-2)
+      elseif k==keys.escape then return nil end
+    end
+  end
+end
+local function readPasswordText(username)
+  write("Password for "..username..": ")
+  return read("*")
+end
+
+function UI.chooseBoot()
+  local selected=1
+  if startGraphics() then
+    while true do
+      graphicalMenu("BOOT OPTIONS",{"GRAPHICAL BOOT","TEXT ONLY BOOT"},selected,"NOVARIS BOOT MANAGER")
+      local _,key=os.pullEvent("key")
+      if key==keys.up or key==keys.down then selected=3-selected
+      elseif key==keys.enter then
+        if selected==1 then return true end
+        stopGraphics(); return false
+      end
+    end
+  end
+  stopGraphics()
+  while true do
+    term.setBackgroundColor(C.black); term.setTextColor(C.white); term.clear(); term.setCursorPos(1,1)
+    print("Novaris boot screen")
+    print("")
+    print((selected==1 and ">" or " ").."Graphical boot"..(selected==1 and "<" or ""))
+    print((selected==2 and ">" or " ").."Text only boot"..(selected==2 and "<" or ""))
+    print("")
+    print("Use up/down arrow keys to move selection, enter to select.")
+    local _,key=os.pullEvent("key")
+    if key==keys.up or key==keys.down then selected=3-selected
+    elseif key==keys.enter then return false end
+  end
+end
+
+function UI.login(accounts)
+  local users=accounts.list()
+  if #users==0 then error("No accounts are configured.") end
+  local selected=#users
+  while true do
+    if gfx then
+      frame("SIGN IN",C.cyan)
+      centered(27,"SELECT YOUR ACCOUNT",C.white,2)
+      local y0=math.floor(H/2)-math.floor(#users*23/2)
+      for i,u in ipairs(users) do
+        local y=y0+(i-1)*23
+        if i==selected then fill(35,y-3,W-70,19,C.blue); text(43,y+3,">",C.white); text(57,y+3,u.username.." ("..(u.type=="Admin" and "ADMIN" or "USER")..")",C.white)
+        else text(43,y+3,u.username.." ("..(u.type=="Admin" and "ADMIN" or "USER")..")",C.lightGray) end
+      end
+      centered(H-27,"UP/DOWN: SELECT    ENTER: SIGN IN",C.white)
+    else
+      term.setBackgroundColor(C.black); term.setTextColor(C.white); term.clear(); term.setCursorPos(1,1)
+      print("Novaris 0.1.0-alpha — Sign in"); print("")
+      for i,u in ipairs(users) do print((i==selected and ">>> " or "    ")..u.username.." ("..(u.type=="Admin" and "SU/Admin" or "User")..")"..(i==selected and " <<<" or "")) end
+      print(""); print("Use up/down keys to move selection, enter to select.")
+    end
+    local _,key=os.pullEvent("key")
+    if key==keys.up then selected=((selected-2)%#users)+1
+    elseif key==keys.down then selected=(selected%#users)+1
+    elseif key==keys.enter then
+      local chosen=users[selected]
+      local password=gfx and readPasswordGraphical(chosen.username) or readPasswordText(chosen.username)
+      if password and accounts.verify(chosen.username,password) then return accounts.get(chosen.username) end
+      if gfx then
+        frame("SIGN IN",C.red); centered(H/2,"INCORRECT PASSWORD",C.red,2); sleep(1)
+      else printError("Incorrect password."); sleep(1) end
+    end
+  end
+end
+
+function UI.chooseSession(sessions)
+  local selected=1
+  while true do
+    local names={}
+    for _,s in ipairs(sessions) do names[#names+1]=s.name end
+    if gfx then graphicalMenu("SESSION SELECTOR",names,selected,"CHOOSE YOUR DESKTOP SESSION")
+    else
+      term.setBackgroundColor(C.black); term.setTextColor(C.white); term.clear(); term.setCursorPos(1,1)
+      print("Novaris — Select a desktop session"); print("")
+      for i,s in ipairs(sessions) do print((i==selected and ">" or " ")..s.name) end
+      print(""); print("Use up/down arrow keys to move selection, enter to select.")
+    end
+    local _,key=os.pullEvent("key")
+    if key==keys.up then selected=((selected-2)%#sessions)+1
+    elseif key==keys.down then selected=(selected%#sessions)+1
+    elseif key==keys.enter then return sessions[selected] end
+  end
+end
+
+function UI.desktopLoop(account,session)
+  local selected=1
+  local apps={"FILES","TERMINAL","SETTINGS","LOG OUT"}
+  while true do
+    if gfx then
+      frame(session.name,C.cyan)
+      fill(0,14,W,H-24,C.blue)
+      centered(29,"WELCOME TO NOVARIS",C.white,2)
+      centered(48,account.username.."  /  "..account.type,C.lightBlue,1)
+      local boxW=math.min(72,math.floor((W-30)/4))
+      local gap=10
+      local total=boxW*4+gap*3
+      local x0=math.floor((W-total)/2)
+      for i,label in ipairs(apps) do
+        local x=x0+(i-1)*(boxW+gap)
+        fill(x,82,boxW,55,i==selected and C.lightBlue or C.gray)
+        fill(x+math.floor(boxW/2)-7,91,14,14,i==selected and C.white or C.cyan)
+        text(x+5,117,label,i==selected and C.white or C.lightGray)
+      end
+      centered(H-30,"LEFT/RIGHT: SELECT    ENTER: OPEN    Q: LOG OUT",C.white)
+    else
+      term.setBackgroundColor(C.blue); term.setTextColor(C.white); term.clear(); term.setCursorPos(1,1)
+      print("Novaris Desktop — "..session.name)
+      print("Welcome, "..account.username.." ("..account.type..")")
+      print("")
+      for i,label in ipairs(apps) do print((i==selected and "> " or "  ")..label) end
+      print(""); print("Left/right: select | Enter: open | Q: log out")
+    end
+    local _,key=os.pullEvent("key")
+    if key==keys.left then selected=((selected-2)%#apps)+1
+    elseif key==keys.right then selected=(selected%#apps)+1
+    elseif key==keys.q then return "logout"
+    elseif key==keys.enter then
+      if selected==4 then return "logout"
+      elseif selected==2 then
+        if gfx then stopGraphics() end
+        shell.run("/novaris/shell.lua")
+        if gfx then startGraphics() end
+      elseif selected==1 or selected==3 then
+        if gfx then centered(H-48,selected==1 and "FILE BROWSER COMING SOON" or "SYSTEM SETTINGS COMING SOON",C.yellow); sleep(1)
+        else print(selected==1 and "File browser is not implemented yet." or "Settings are not implemented yet."); sleep(1) end
+      end
+    end
+  end
+end
+
+function UI.isGraphical() return gfx end
+function UI.enableGraphics() return startGraphics() end
+function UI.disableGraphics() stopGraphics() end
+return UI
